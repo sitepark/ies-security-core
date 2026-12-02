@@ -1,6 +1,5 @@
 package com.sitepark.ies.security.core.usecase.totp;
 
-import com.sitepark.ies.security.core.domain.exception.AuthenticationProcessNotFoundException;
 import com.sitepark.ies.security.core.domain.exception.TotpNotRequiredException;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
 import com.sitepark.ies.security.core.domain.value.AuthenticationFailureReason;
@@ -14,6 +13,7 @@ import com.sitepark.ies.security.core.port.TotpProvider;
 import com.sitepark.ies.security.core.port.VaultProvider;
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.Optional;
 
 public class ValidateTotpCodeUseCase {
 
@@ -36,10 +36,12 @@ public class ValidateTotpCodeUseCase {
 
   public AuthenticationResult validateTotpCode(String authProcessId, int totpCode) {
 
-    PartialAuthenticationState authState =
-        this.authenticationProcessStore
-            .retrieve(authProcessId)
-            .orElseThrow(AuthenticationProcessNotFoundException::new);
+    Optional<PartialAuthenticationState> authStateOpt =
+        this.authenticationProcessStore.retrieve(authProcessId);
+    if (authStateOpt.isEmpty()) {
+      return AuthenticationResult.failure(AuthenticationFailureReason.AUTH_PROCESS_EXPIRED);
+    }
+    PartialAuthenticationState authState = authStateOpt.get();
 
     boolean codeRequired =
         authState.requirements().stream()
