@@ -59,6 +59,15 @@ class ValidateEmailCodeUseCaseTest {
   }
 
   @Test
+  void testProcessExpired() {
+    when(this.store.retrieve("p-1")).thenReturn(Optional.empty());
+    assertEquals(
+        AuthenticationResult.failure(AuthenticationFailureReason.AUTH_PROCESS_EXPIRED),
+        this.useCase.validateEmailCode("p-1", 123_456),
+        "an unknown login process must be reported as data");
+  }
+
+  @Test
   void testNotRequired() {
     this.state(AuthenticationRequirement.TOTP_CODE_REQUIRED, null);
     assertThrows(

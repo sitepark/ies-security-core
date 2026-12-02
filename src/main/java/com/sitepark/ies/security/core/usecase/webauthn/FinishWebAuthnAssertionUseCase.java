@@ -1,7 +1,10 @@
 package com.sitepark.ies.security.core.usecase.webauthn;
 
+import com.sitepark.ies.security.core.domain.exception.WebAuthnChallengeExpiredException;
+import com.sitepark.ies.security.core.domain.exception.WebAuthnVerificationFailedException;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
 import com.sitepark.ies.security.core.domain.value.AuthFactorType;
+import com.sitepark.ies.security.core.domain.value.AuthenticationFailureReason;
 import com.sitepark.ies.security.core.domain.value.AuthenticationResult;
 import com.sitepark.ies.security.core.domain.value.WebAuthnAssertionFinishResult;
 import com.sitepark.ies.security.core.port.UserService;
@@ -28,10 +31,18 @@ public class FinishWebAuthnAssertionUseCase {
   }
 
   public AuthenticationResult finishWebAuthnAssertion(String publicKeyCredentialJson) {
-    this.policyService.requireFactorAllowed(AuthFactorType.PASSKEY);
+    if (!this.policyService.isFactorAllowed(AuthFactorType.PASSKEY)) {
+      return AuthenticationResult.failure(AuthenticationFailureReason.AUTH_FACTOR_NOT_ALLOWED);
+    }
 
     WebAuthnAssertionFinishResult result;
-    result = this.webAuthnProvider.finishAssertion(publicKeyCredentialJson);
+    try {
+      result = this.webAuthnProvider.finishAssertion(publicKeyCredentialJson);
+    } catch (WebAuthnChallengeExpiredException e) {
+      return AuthenticationResult.failure(AuthenticationFailureReason.PASSKEY_CHALLENGE_EXPIRED);
+    } catch (WebAuthnVerificationFailedException e) {
+      return AuthenticationResult.failure(AuthenticationFailureReason.PASSKEY_REJECTED);
+    }
 
     Optional<User> userOpt = this.userService.findByUsername(result.username());
     if (userOpt.isEmpty()) {
