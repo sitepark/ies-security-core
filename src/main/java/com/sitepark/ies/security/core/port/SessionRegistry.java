@@ -9,7 +9,7 @@ public interface SessionRegistry {
    * Creates a session for the authenticated user.
    *
    * @throws com.sitepark.ies.security.core.domain.exception.UserLimitReachedException if the
-   *     licensed number of users is reached
+   *     maximum number of concurrent users is reached
    */
   Session create(UserAuthentication authentication, String purpose);
 
