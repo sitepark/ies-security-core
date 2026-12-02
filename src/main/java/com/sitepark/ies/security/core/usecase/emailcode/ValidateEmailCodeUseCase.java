@@ -1,6 +1,5 @@
 package com.sitepark.ies.security.core.usecase.emailcode;
 
-import com.sitepark.ies.security.core.domain.exception.AuthenticationProcessNotFoundException;
 import com.sitepark.ies.security.core.domain.exception.EmailCodeNotRequiredException;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
 import com.sitepark.ies.security.core.domain.service.EmailCodeService;
@@ -12,6 +11,7 @@ import com.sitepark.ies.security.core.domain.value.PolicyDecision;
 import com.sitepark.ies.security.core.port.TotpAuthenticationProcessStore;
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.Optional;
 
 /** Completes a login that waits for the e-mail code. */
 public class ValidateEmailCodeUseCase {
@@ -32,10 +32,12 @@ public class ValidateEmailCodeUseCase {
 
   public AuthenticationResult validateEmailCode(String authProcessId, int code) {
 
-    PartialAuthenticationState authState =
-        this.authenticationProcessStore
-            .retrieve(authProcessId)
-            .orElseThrow(AuthenticationProcessNotFoundException::new);
+    Optional<PartialAuthenticationState> authStateOpt =
+        this.authenticationProcessStore.retrieve(authProcessId);
+    if (authStateOpt.isEmpty()) {
+      return AuthenticationResult.failure(AuthenticationFailureReason.AUTH_PROCESS_EXPIRED);
+    }
+    PartialAuthenticationState authState = authStateOpt.get();
 
     if (!authState.requirements().contains(AuthenticationRequirement.EMAIL_CODE_REQUIRED)
         || authState.emailCodeChallengeId() == null) {

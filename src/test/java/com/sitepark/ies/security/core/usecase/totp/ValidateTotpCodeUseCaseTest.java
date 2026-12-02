@@ -10,7 +10,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.sitepark.ies.security.core.domain.exception.AuthenticationProcessNotFoundException;
 import com.sitepark.ies.security.core.domain.exception.TotpNotRequiredException;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
 import com.sitepark.ies.security.core.domain.value.AuthenticationFailureReason;
@@ -59,12 +58,10 @@ class ValidateTotpCodeUseCaseTest {
   @Test
   void testInvalidProcessId() {
     when(this.authenticationProcessStore.retrieve(any())).thenReturn(Optional.empty());
-    assertThrows(
-        AuthenticationProcessNotFoundException.class,
-        () -> {
-          this.useCase.validateTotpCode("testProcessId", 123456);
-        },
-        "unknown process must be reported");
+    assertEquals(
+        AuthenticationResult.failure(AuthenticationFailureReason.AUTH_PROCESS_EXPIRED),
+        this.useCase.validateTotpCode("testProcessId", 123456),
+        "unknown process must be reported as data");
   }
 
   @Test
