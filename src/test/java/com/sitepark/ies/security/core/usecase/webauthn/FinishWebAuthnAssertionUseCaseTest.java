@@ -5,7 +5,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.sitepark.ies.security.core.domain.exception.WebAuthnChallengeExpiredException;
+import com.sitepark.ies.security.core.domain.exception.WebAuthnVerificationFailedException;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
+import com.sitepark.ies.security.core.domain.value.AuthFactorType;
+import com.sitepark.ies.security.core.domain.value.AuthenticationFailureReason;
 import com.sitepark.ies.security.core.domain.value.AuthenticationResult;
 import com.sitepark.ies.security.core.domain.value.WebAuthnAssertionFinishResult;
 import com.sitepark.ies.security.core.port.UserService;
@@ -20,15 +24,17 @@ class FinishWebAuthnAssertionUseCaseTest {
 
   private UserService userService;
   private WebAuthnProvider webAuthnProvider;
+  private AuthenticationPolicyService policyService;
   private FinishWebAuthnAssertionUseCase useCase;
 
   @BeforeEach
   void setUp() {
     this.userService = mock();
     this.webAuthnProvider = mock();
+    this.policyService = mock();
+    when(this.policyService.isFactorAllowed(AuthFactorType.PASSKEY)).thenReturn(true);
     this.useCase =
-        new FinishWebAuthnAssertionUseCase(
-            userService, webAuthnProvider, mock(AuthenticationPolicyService.class));
+        new FinishWebAuthnAssertionUseCase(userService, webAuthnProvider, this.policyService);
   }
 
   @Test
@@ -75,5 +81,37 @@ class FinishWebAuthnAssertionUseCaseTest {
     AuthenticationResult result = this.useCase.finishWebAuthnAssertion("publicKeyCredentialJson");
 
     assertEquals(AuthenticationResult.failure(), result, "Expected failure on assertion");
+  }
+
+  @Test
+  void testFactorNotAllowed() {
+    when(this.policyService.isFactorAllowed(AuthFactorType.PASSKEY)).thenReturn(false);
+
+    assertEquals(
+        AuthenticationResult.failure(AuthenticationFailureReason.AUTH_FACTOR_NOT_ALLOWED),
+        this.useCase.finishWebAuthnAssertion("json"),
+        "a switched off factor must be reported as data");
+  }
+
+  @Test
+  void testChallengeExpired() {
+    when(this.webAuthnProvider.finishAssertion(any()))
+        .thenThrow(new WebAuthnChallengeExpiredException("expired"));
+
+    assertEquals(
+        AuthenticationResult.failure(AuthenticationFailureReason.PASSKEY_CHALLENGE_EXPIRED),
+        this.useCase.finishWebAuthnAssertion("json"),
+        "an expired challenge must be reported as data");
+  }
+
+  @Test
+  void testAssertionRejected() {
+    when(this.webAuthnProvider.finishAssertion(any()))
+        .thenThrow(new WebAuthnVerificationFailedException("rejected"));
+
+    assertEquals(
+        AuthenticationResult.failure(AuthenticationFailureReason.PASSKEY_REJECTED),
+        this.useCase.finishWebAuthnAssertion("json"),
+        "a rejected assertion must be reported as data");
   }
 }
