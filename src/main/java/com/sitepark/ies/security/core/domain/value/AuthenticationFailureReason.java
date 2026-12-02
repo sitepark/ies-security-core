@@ -3,8 +3,8 @@ package com.sitepark.ies.security.core.domain.value;
 /**
  * Why a login failed, given as data so that clients can tell the cases apart. The reasons that
  * follow a confirmed user ({@link #SECOND_FACTOR_REQUIRED}, {@link #PASSKEY_REQUIRED}, {@link
- * #LICENSE_LIMIT_REACHED}) reveal nothing to someone guessing credentials; the others concern the
- * login process or the passkey ceremony and name no user.
+ * #MAX_CONCURRENT_USERS_REACHED}) reveal nothing to someone guessing credentials; the others
+ * concern the login process or the passkey ceremony and name no user.
  */
 public enum AuthenticationFailureReason {
   /** The deadline for setting up a second factor has expired. */
@@ -13,8 +13,8 @@ public enum AuthenticationFailureReason {
   PASSKEY_REQUIRED,
   /** The login process does not exist (any more) or has expired; the login must start again. */
   AUTH_PROCESS_EXPIRED,
-  /** The credentials were correct but the licensed number of users is reached. */
-  LICENSE_LIMIT_REACHED,
+  /** The credentials were correct but the maximum number of concurrent users is reached. */
+  MAX_CONCURRENT_USERS_REACHED,
   /** The passkey was not accepted: unknown or foreign credential or invalid assertion. */
   PASSKEY_REJECTED,
   /** The passkey challenge is missing or has expired; the passkey login must start again. */
