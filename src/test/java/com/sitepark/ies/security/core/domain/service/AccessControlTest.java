@@ -329,4 +329,39 @@ class AccessControlTest {
 
     assertFalse(result, "Should be false for non-UserAuthentication");
   }
+
+  @Test
+  void testIsGetAuthFactorsAllowedForOwnUser() {
+    User user = mock();
+    when(user.id()).thenReturn("user123");
+    UserAuthentication userAuth = mock();
+    when(userAuth.user()).thenReturn(user);
+    AccessControl accessControl = new AccessControl(() -> userAuth, this.webAuthnProvider);
+
+    assertTrue(
+        accessControl.isGetAuthFactorsAllowed("user123"),
+        "A user must be allowed to read their own second factors");
+  }
+
+  @Test
+  void testIsGetAuthFactorsAllowedForOtherUser() {
+    User user = mock();
+    when(user.id()).thenReturn("user123");
+    UserAuthentication userAuth = mock();
+    when(userAuth.user()).thenReturn(user);
+    AccessControl accessControl = new AccessControl(() -> userAuth, this.webAuthnProvider);
+
+    assertFalse(
+        accessControl.isGetAuthFactorsAllowed("user456"),
+        "A user must not be allowed to read the second factors of another user");
+  }
+
+  @Test
+  void testIsGetAuthFactorsAllowedWithFullAccess() {
+    when(this.authentication.hasFullAccess()).thenReturn(true);
+
+    assertTrue(
+        accessControl.isGetAuthFactorsAllowed("user456"),
+        "Full access must allow reading the second factors of any user");
+  }
 }
