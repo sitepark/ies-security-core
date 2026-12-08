@@ -54,6 +54,10 @@ public class AccessControl {
     return this.isAuthenticatedUserOrHasFullAccess(userId);
   }
 
+  public boolean isGetAuthFactorsAllowed(String userId) {
+    return this.isAuthenticatedUserOrHasFullAccess(userId);
+  }
+
   public boolean isSetAuthenticationPolicyAllowed() {
     Authentication authentication = this.authenticationProvider.get();
     return authentication != null && authentication.hasFullAccess();
