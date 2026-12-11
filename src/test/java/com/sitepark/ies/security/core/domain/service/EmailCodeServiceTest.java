@@ -14,6 +14,7 @@ import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.EmailCodeSender;
 import com.sitepark.ies.security.core.port.Vault;
 import com.sitepark.ies.security.core.port.VaultProvider;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationChallenge;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationFailedException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationService;
@@ -27,6 +28,9 @@ import org.junit.jupiter.api.Test;
 class EmailCodeServiceTest {
 
   private static final Instant NOW = Instant.parse("2026-11-17T10:00:00Z");
+
+  private static final EmailMessageThemeIdentifier THEME =
+      new EmailMessageThemeIdentifier("notification", "infosite6");
 
   private final User user = User.builder().id("7").username("peter").lastName("Pan").build();
 
@@ -57,7 +61,7 @@ class EmailCodeServiceTest {
 
   @Test
   void testStartLoginWithoutAddress() {
-    assertEquals(Optional.empty(), this.service.startLogin(this.user), "no address, no code");
+    assertEquals(Optional.empty(), this.service.startLogin(this.user, null), "no address, no code");
   }
 
   @Test
@@ -66,9 +70,20 @@ class EmailCodeServiceTest {
     CodeVerificationChallenge challenge = this.challenge("7", true);
     when(this.codeVerificationService.startChallenge(any())).thenReturn(challenge);
 
-    this.service.startLogin(this.user);
+    this.service.startLogin(this.user, null);
 
-    verify(this.sender).send(this.user, "peter@example.org", challenge);
+    verify(this.sender).send(this.user, "peter@example.org", challenge, null);
+  }
+
+  @Test
+  void testStartLoginSendsCodeWithTheme() {
+    this.address();
+    CodeVerificationChallenge challenge = this.challenge("7", true);
+    when(this.codeVerificationService.startChallenge(any())).thenReturn(challenge);
+
+    this.service.startLogin(this.user, THEME);
+
+    verify(this.sender).send(this.user, "peter@example.org", challenge, THEME);
   }
 
   @Test
@@ -76,9 +91,9 @@ class EmailCodeServiceTest {
     this.address();
     when(this.codeVerificationService.startChallenge(any())).thenReturn(this.challenge("7", false));
 
-    this.service.startLogin(this.user);
+    this.service.startLogin(this.user, null);
 
-    verify(this.sender, never()).send(any(), any(), any());
+    verify(this.sender, never()).send(any(), any(), any(), any());
   }
 
   @Test
@@ -87,9 +102,9 @@ class EmailCodeServiceTest {
     CodeVerificationChallenge challenge = this.challenge("7", false);
     when(this.codeVerificationService.startChallenge(any())).thenReturn(challenge);
 
-    this.service.resend(this.user);
+    this.service.resend(this.user, THEME);
 
-    verify(this.sender).send(this.user, "peter@example.org", challenge);
+    verify(this.sender).send(this.user, "peter@example.org", challenge, THEME);
   }
 
   @Test

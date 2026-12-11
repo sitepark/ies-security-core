@@ -14,6 +14,7 @@ import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.TotpAuthenticationProcessStore;
 import com.sitepark.ies.security.core.port.Vault;
 import com.sitepark.ies.security.core.port.VaultProvider;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import com.sitepark.ies.sharedkernel.security.AuthMethod;
 import com.sitepark.ies.sharedkernel.security.User;
@@ -40,7 +41,30 @@ class ResendAndRemoveEmailCodeUseCaseTest {
 
     new ResendEmailCodeUseCase(store, service).resendEmailCode("p-1");
 
-    verify(service).resend(this.user);
+    verify(service).resend(this.user, null);
+  }
+
+  @Test
+  void testResendWithThemeOfTheLogin() {
+    TotpAuthenticationProcessStore store = mock();
+    EmailCodeService service = mock();
+    EmailMessageThemeIdentifier theme =
+        new EmailMessageThemeIdentifier("notification", "infosite6");
+    when(store.retrieve("p-1"))
+        .thenReturn(
+            Optional.of(
+                new PartialAuthenticationState(
+                    this.user,
+                    AuthMethod.PASSWORD,
+                    List.of(AuthenticationRequirement.EMAIL_CODE_REQUIRED),
+                    Instant.parse("2026-11-17T10:00:00Z"),
+                    "p",
+                    "c-1",
+                    theme)));
+
+    new ResendEmailCodeUseCase(store, service).resendEmailCode("p-1");
+
+    verify(service).resend(this.user, theme);
   }
 
   @Test

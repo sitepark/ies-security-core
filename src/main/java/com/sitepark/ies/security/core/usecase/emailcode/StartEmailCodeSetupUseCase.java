@@ -7,11 +7,13 @@ import com.sitepark.ies.security.core.domain.value.AuthFactorType;
 import com.sitepark.ies.security.core.domain.value.EmailCodeSetupPayload;
 import com.sitepark.ies.security.core.port.EmailCodeSender;
 import com.sitepark.ies.security.core.port.UserService;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationChallenge;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationService;
 import com.sitepark.ies.sharedkernel.security.User;
 import jakarta.inject.Inject;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Sends a code to the e-mail address of the account; {@link ConfirmEmailCodeSetupUseCase} activates
@@ -40,8 +42,17 @@ public class StartEmailCodeSetupUseCase {
     this.emailCodeSender = emailCodeSender;
   }
 
-  /** Returns the id of the challenge to confirm. */
+  /** Returns the id of the challenge to confirm; the e-mail uses the theme of the installation. */
   public String startEmailCodeSetup(String userId) {
+    return this.startEmailCodeSetup(userId, null);
+  }
+
+  /**
+   * Returns the id of the challenge to confirm.
+   *
+   * @param theme the theme of the e-mail, {@code null} for the one the installation configures
+   */
+  public String startEmailCodeSetup(String userId, @Nullable EmailMessageThemeIdentifier theme) {
     this.policyService.requireFactorAllowed(AuthFactorType.EMAIL_CODE);
     if (!this.accessControl.isEmailCodeManageable(userId)) {
       throw new AccessDeniedException(
@@ -61,7 +72,7 @@ public class StartEmailCodeSetupUseCase {
     CodeVerificationChallenge challenge =
         this.codeVerificationService.startChallenge(new EmailCodeSetupPayload(userId, address));
     if (challenge.sendCode()) {
-      this.emailCodeSender.send(user, address, challenge);
+      this.emailCodeSender.send(user, address, challenge, theme);
     }
     return challenge.challengeId();
   }
