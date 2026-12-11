@@ -16,6 +16,7 @@ import com.sitepark.ies.security.core.domain.value.AuthFactorType;
 import com.sitepark.ies.security.core.domain.value.EmailCodeSetupPayload;
 import com.sitepark.ies.security.core.port.EmailCodeSender;
 import com.sitepark.ies.security.core.port.UserService;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationChallenge;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationService;
@@ -26,6 +27,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class StartEmailCodeSetupUseCaseTest {
+
+  private static final EmailMessageThemeIdentifier THEME =
+      new EmailMessageThemeIdentifier("notification", "infosite6");
 
   private UserService userService;
   private AccessControl accessControl;
@@ -99,6 +103,29 @@ class StartEmailCodeSetupUseCaseTest {
     when(this.codeVerificationService.startChallenge(any())).thenReturn(challenge);
 
     assertEquals("c-1", this.useCase.startEmailCodeSetup("7"), "the challenge id is returned");
-    verify(this.sender).send(user, "p@example.org", challenge);
+    verify(this.sender).send(user, "p@example.org", challenge, null);
+  }
+
+  @Test
+  @SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
+  void testStartWithTheme() {
+    User user =
+        User.builder().id("7").username("peter").lastName("Pan").email("p@example.org").build();
+    when(this.accessControl.isEmailCodeManageable("7")).thenReturn(true);
+    when(this.userService.findById("7")).thenReturn(Optional.of(user));
+    Instant now = Instant.parse("2026-11-17T10:00:00Z");
+    CodeVerificationChallenge challenge =
+        new CodeVerificationChallenge(
+            "c-1",
+            123_456,
+            new EmailCodeSetupPayload("7", "p@example.org"),
+            now,
+            now.plusSeconds(600),
+            0);
+    when(this.codeVerificationService.startChallenge(any())).thenReturn(challenge);
+
+    assertEquals(
+        "c-1", this.useCase.startEmailCodeSetup("7", THEME), "the challenge id is returned");
+    verify(this.sender).send(user, "p@example.org", challenge, THEME);
   }
 }

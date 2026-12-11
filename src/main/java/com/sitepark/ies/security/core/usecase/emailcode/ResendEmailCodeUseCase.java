@@ -33,6 +33,6 @@ public class ResendEmailCodeUseCase {
     if (!authState.requirements().contains(AuthenticationRequirement.EMAIL_CODE_REQUIRED)) {
       throw new EmailCodeNotRequiredException();
     }
-    this.emailCodeService.resend(authState.user());
+    this.emailCodeService.resend(authState.user(), authState.emailTheme());
   }
 }

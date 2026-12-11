@@ -13,6 +13,7 @@ import com.sitepark.ies.security.core.port.AuthenticationAttemptLimiter;
 import com.sitepark.ies.security.core.port.LdapAuthenticator;
 import com.sitepark.ies.security.core.port.TotpAuthenticationProcessStore;
 import com.sitepark.ies.security.core.port.UserService;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.AuthFactor;
 import com.sitepark.ies.sharedkernel.security.AuthMethod;
 import com.sitepark.ies.sharedkernel.security.InternalIdentity;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Optional;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.jspecify.annotations.Nullable;
 
 public class PasswordAuthenticationUseCase {
 
@@ -70,6 +72,22 @@ public class PasswordAuthenticationUseCase {
 
   public AuthenticationResult passwordAuthentication(
       String username, String password, String purpose) {
+    return this.passwordAuthentication(username, password, purpose, null);
+  }
+
+  /**
+   * Checks username and password and, if a second factor follows, starts it.
+   *
+   * @param emailTheme the theme of the e-mails the login sends, e.g. that of the application the
+   *     user logs in to; today the e-mail with the login code. {@code null} for the theme the
+   *     installation configures. The login process keeps it for later e-mails, e.g. sending the
+   *     code again.
+   */
+  public AuthenticationResult passwordAuthentication(
+      String username,
+      String password,
+      String purpose,
+      @Nullable EmailMessageThemeIdentifier emailTheme) {
 
     if (!isLoginAllowed(username, purpose)) {
       return AuthenticationResult.failure();
@@ -85,7 +103,7 @@ public class PasswordAuthenticationUseCase {
       return AuthenticationResult.failure();
     }
 
-    return buildAuthenticationResult(user, purpose);
+    return buildAuthenticationResult(user, purpose, emailTheme);
   }
 
   private boolean isLoginAllowed(String username, String purpose) {
@@ -135,7 +153,8 @@ public class PasswordAuthenticationUseCase {
     };
   }
 
-  private AuthenticationResult buildAuthenticationResult(User user, String purpose) {
+  private AuthenticationResult buildAuthenticationResult(
+      User user, String purpose, @Nullable EmailMessageThemeIdentifier emailTheme) {
 
     // only factors the installation allows lead to a second step
     boolean secondFactorFollows = this.policyService.hasAllowedSecondFactor(user);
@@ -157,7 +176,7 @@ public class PasswordAuthenticationUseCase {
     // the code goes out now; the login process remembers its challenge
     String emailCodeChallengeId = null;
     if (requirements.contains(AuthenticationRequirement.EMAIL_CODE_REQUIRED)) {
-      emailCodeChallengeId = this.emailCodeService.startLogin(user).orElse(null);
+      emailCodeChallengeId = this.emailCodeService.startLogin(user, emailTheme).orElse(null);
     }
 
     String authProcessId =
@@ -168,7 +187,8 @@ public class PasswordAuthenticationUseCase {
                 requirements,
                 Instant.now(this.clock),
                 purpose,
-                emailCodeChallengeId));
+                emailCodeChallengeId,
+                emailTheme));
 
     return AuthenticationResult.partial(authProcessId, requirements);
   }

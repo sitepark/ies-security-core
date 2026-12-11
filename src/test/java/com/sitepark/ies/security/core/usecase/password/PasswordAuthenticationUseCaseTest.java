@@ -21,6 +21,7 @@ import com.sitepark.ies.security.core.port.AuthenticationAttemptLimiter;
 import com.sitepark.ies.security.core.port.LdapAuthenticator;
 import com.sitepark.ies.security.core.port.TotpAuthenticationProcessStore;
 import com.sitepark.ies.security.core.port.UserService;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.AuthFactor;
 import com.sitepark.ies.sharedkernel.security.AuthMethod;
 import com.sitepark.ies.sharedkernel.security.Identity;
@@ -36,6 +37,9 @@ import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("PMD.ExcessiveImports")
 class PasswordAuthenticationUseCaseTest {
+
+  private static final EmailMessageThemeIdentifier THEME =
+      new EmailMessageThemeIdentifier("notification", "infosite6");
 
   private AuthenticationPolicyService policyService;
   private EmailCodeService emailCodeService;
@@ -308,7 +312,7 @@ class PasswordAuthenticationUseCaseTest {
     when(this.userService.findByUsername(any())).thenReturn(Optional.of(user));
     when(this.userService.getPasswordHash(any())).thenReturn(Optional.of("hashedPassword"));
     when(this.passwordEncoder.matches(any(), any())).thenReturn(true);
-    when(this.emailCodeService.startLogin(user)).thenReturn(Optional.of("challenge-1"));
+    when(this.emailCodeService.startLogin(user, null)).thenReturn(Optional.of("challenge-1"));
     when(this.authenticationProcessStore.store(any())).thenReturn("123");
     List<AuthenticationRequirement> requirements =
         List.of(AuthenticationRequirement.EMAIL_CODE_REQUIRED);
@@ -326,5 +330,40 @@ class PasswordAuthenticationUseCaseTest {
                 Instant.now(this.fixedClock),
                 "purpose",
                 "challenge-1"));
+  }
+
+  @Test
+  @SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
+  void testEmailCodeIsSentAtLoginWithTheme() {
+    when(this.loginAttemptLimiter.accept(any())).thenReturn(true);
+    User user =
+        User.builder()
+            .id("1")
+            .username("username")
+            .lastName("Test")
+            .authFactors(AuthFactor.EMAIL_CODE)
+            .build();
+    when(this.userService.findByUsername(any())).thenReturn(Optional.of(user));
+    when(this.userService.getPasswordHash(any())).thenReturn(Optional.of("hashedPassword"));
+    when(this.passwordEncoder.matches(any(), any())).thenReturn(true);
+    when(this.emailCodeService.startLogin(user, THEME)).thenReturn(Optional.of("challenge-1"));
+    when(this.authenticationProcessStore.store(any())).thenReturn("123");
+    List<AuthenticationRequirement> requirements =
+        List.of(AuthenticationRequirement.EMAIL_CODE_REQUIRED);
+
+    assertEquals(
+        AuthenticationResult.partial("123", requirements),
+        this.useCase.passwordAuthentication("username", "password", "purpose", THEME),
+        "the login must wait for the e-mail code");
+    verify(this.authenticationProcessStore)
+        .store(
+            new PartialAuthenticationState(
+                user,
+                AuthMethod.PASSWORD,
+                requirements,
+                Instant.now(this.fixedClock),
+                "purpose",
+                "challenge-1",
+                THEME));
   }
 }
