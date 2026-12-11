@@ -78,15 +78,16 @@ public class PasswordAuthenticationUseCase {
   /**
    * Checks username and password and, if a second factor follows, starts it.
    *
-   * @param emailCodeTheme the theme of the e-mails with the code, if the login waits for an e-mail
-   *     code, e.g. that of the application the user logs in to; {@code null} for the one the
-   *     installation configures. The login process keeps it for sending the code again.
+   * @param emailTheme the theme of the e-mails the login sends, e.g. that of the application the
+   *     user logs in to; today the e-mail with the login code. {@code null} for the theme the
+   *     installation configures. The login process keeps it for later e-mails, e.g. sending the
+   *     code again.
    */
   public AuthenticationResult passwordAuthentication(
       String username,
       String password,
       String purpose,
-      @Nullable EmailMessageThemeIdentifier emailCodeTheme) {
+      @Nullable EmailMessageThemeIdentifier emailTheme) {
 
     if (!isLoginAllowed(username, purpose)) {
       return AuthenticationResult.failure();
@@ -102,7 +103,7 @@ public class PasswordAuthenticationUseCase {
       return AuthenticationResult.failure();
     }
 
-    return buildAuthenticationResult(user, purpose, emailCodeTheme);
+    return buildAuthenticationResult(user, purpose, emailTheme);
   }
 
   private boolean isLoginAllowed(String username, String purpose) {
@@ -153,7 +154,7 @@ public class PasswordAuthenticationUseCase {
   }
 
   private AuthenticationResult buildAuthenticationResult(
-      User user, String purpose, @Nullable EmailMessageThemeIdentifier emailCodeTheme) {
+      User user, String purpose, @Nullable EmailMessageThemeIdentifier emailTheme) {
 
     // only factors the installation allows lead to a second step
     boolean secondFactorFollows = this.policyService.hasAllowedSecondFactor(user);
@@ -175,7 +176,7 @@ public class PasswordAuthenticationUseCase {
     // the code goes out now; the login process remembers its challenge
     String emailCodeChallengeId = null;
     if (requirements.contains(AuthenticationRequirement.EMAIL_CODE_REQUIRED)) {
-      emailCodeChallengeId = this.emailCodeService.startLogin(user, emailCodeTheme).orElse(null);
+      emailCodeChallengeId = this.emailCodeService.startLogin(user, emailTheme).orElse(null);
     }
 
     String authProcessId =
@@ -187,7 +188,7 @@ public class PasswordAuthenticationUseCase {
                 Instant.now(this.clock),
                 purpose,
                 emailCodeChallengeId,
-                emailCodeTheme));
+                emailTheme));
 
     return AuthenticationResult.partial(authProcessId, requirements);
   }
