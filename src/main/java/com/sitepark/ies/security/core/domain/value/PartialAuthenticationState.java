@@ -12,8 +12,8 @@ import org.jspecify.annotations.Nullable;
  *
  * @param emailCodeChallengeId the code verification challenge whose code was sent by e-mail, if
  *     the login waits for an e-mail code
- * @param emailCodeTheme the theme of the e-mails with the code the login asked for, also for
- *     sending the code again; {@code null} for the one the installation configures
+ * @param emailTheme the theme the login asked for, for the e-mails the login process sends, e.g.
+ *     the login code and sending it again; {@code null} for the one the installation configures
  */
 public record PartialAuthenticationState(
     User user,
@@ -22,7 +22,7 @@ public record PartialAuthenticationState(
     Instant createdAt,
     String purpose,
     @Nullable String emailCodeChallengeId,
-    @Nullable EmailMessageThemeIdentifier emailCodeTheme) {
+    @Nullable EmailMessageThemeIdentifier emailTheme) {
 
   private static final List<AuthenticationRequirement> EMPTY_REQUIREMENTS = List.of();
 
