@@ -5,12 +5,14 @@ import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.EmailCodeSender;
 import com.sitepark.ies.security.core.port.Vault;
 import com.sitepark.ies.security.core.port.VaultProvider;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationChallenge;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationFailedException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationService;
 import com.sitepark.ies.sharedkernel.security.User;
 import jakarta.inject.Inject;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Sends and checks the e-mail codes of logins. The codes go to the address the user confirmed when
@@ -33,14 +35,22 @@ public class EmailCodeService {
     this.emailCodeSender = emailCodeSender;
   }
 
-  /** Starts the challenge of a login and sends its code; empty if the user has no confirmed address. */
-  public Optional<String> startLogin(User user) {
-    return this.address(user).map(address -> this.start(user, address, false).challengeId());
+  /**
+   * Starts the challenge of a login and sends its code; empty if the user has no confirmed address.
+   *
+   * @param theme the theme of the e-mail, {@code null} for the one the installation configures
+   */
+  public Optional<String> startLogin(User user, @Nullable EmailMessageThemeIdentifier theme) {
+    return this.address(user).map(address -> this.start(user, address, false, theme).challengeId());
   }
 
-  /** Sends the code of the running challenge of the user again. */
-  public void resend(User user) {
-    this.address(user).ifPresent(address -> this.start(user, address, true));
+  /**
+   * Sends the code of the running challenge of the user again.
+   *
+   * @param theme the theme of the e-mail, {@code null} for the one the installation configures
+   */
+  public void resend(User user, @Nullable EmailMessageThemeIdentifier theme) {
+    this.address(user).ifPresent(address -> this.start(user, address, true, theme));
   }
 
   /** Returns whether the code belongs to the challenge of a login of the user. */
@@ -55,11 +65,12 @@ public class EmailCodeService {
         && userId.equals(user.id());
   }
 
-  private CodeVerificationChallenge start(User user, String address, boolean resend) {
+  private CodeVerificationChallenge start(
+      User user, String address, boolean resend, @Nullable EmailMessageThemeIdentifier theme) {
     CodeVerificationChallenge challenge =
         this.codeVerificationService.startChallenge(new EmailCodeLoginPayload(user.id()));
     if (challenge.sendCode() || resend) {
-      this.emailCodeSender.send(user, address, challenge);
+      this.emailCodeSender.send(user, address, challenge, theme);
     }
     return challenge;
   }
