@@ -32,7 +32,7 @@ class SetUserPasswordUseCaseTest {
   @Test
   void testAccessDenied() {
 
-    when(this.accessControl.isSetPasswordAllowed("user123")).thenReturn(false);
+    when(this.accessControl.isSetPasswordAllowed()).thenReturn(false);
 
     SetUserPasswordRequest request =
         SetUserPasswordRequest.builder().userId("user123").newPassword("newPass123").build();
@@ -48,20 +48,20 @@ class SetUserPasswordUseCaseTest {
   @Test
   void testVerifyAccessControlCalled() {
 
-    when(this.accessControl.isSetPasswordAllowed("user123")).thenReturn(true);
+    when(this.accessControl.isSetPasswordAllowed()).thenReturn(true);
 
     SetUserPasswordRequest request =
         SetUserPasswordRequest.builder().userId("user123").newPassword("newPass123").build();
 
     this.useCase.setUserPassword(request);
 
-    verify(this.accessControl).isSetPasswordAllowed("user123");
+    verify(this.accessControl).isSetPasswordAllowed();
   }
 
   @Test
   void testVerifySetPasswordServiceCalled() {
 
-    when(this.accessControl.isSetPasswordAllowed("user123")).thenReturn(true);
+    when(this.accessControl.isSetPasswordAllowed()).thenReturn(true);
 
     SetUserPasswordRequest request =
         SetUserPasswordRequest.builder().userId("user123").newPassword("newPass123").build();
@@ -74,7 +74,7 @@ class SetUserPasswordUseCaseTest {
   @Test
   void testSetPasswordWithDifferentUserId() {
 
-    when(this.accessControl.isSetPasswordAllowed("user456")).thenReturn(true);
+    when(this.accessControl.isSetPasswordAllowed()).thenReturn(true);
 
     SetUserPasswordRequest request =
         SetUserPasswordRequest.builder().userId("user456").newPassword("anotherPass").build();
@@ -86,7 +86,7 @@ class SetUserPasswordUseCaseTest {
 
   @Test
   void testReturnsChangedIfPasswordIsStored() {
-    when(this.accessControl.isSetPasswordAllowed("user123")).thenReturn(true);
+    when(this.accessControl.isSetPasswordAllowed()).thenReturn(true);
     when(this.setPasswordService.setPassword("user123", "newPass123")).thenReturn(List.of());
 
     SetUserPasswordRequest request =
@@ -99,7 +99,7 @@ class SetUserPasswordUseCaseTest {
 
   @Test
   void testReturnsViolationsIfPasswordIsRejected() {
-    when(this.accessControl.isSetPasswordAllowed("user123")).thenReturn(true);
+    when(this.accessControl.isSetPasswordAllowed()).thenReturn(true);
     when(this.setPasswordService.setPassword("user123", "short"))
         .thenReturn(List.of(PasswordRuleViolation.TOO_SHORT));
 

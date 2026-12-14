@@ -21,13 +21,15 @@ public class SetUserPasswordUseCase {
   }
 
   /**
-   * Sets the password of a user if it follows the password rules.
+   * Sets the password of a user if it follows the password rules. Only a caller with full access
+   * may do this, also for the own user, who changes the own password with {@link
+   * ChangeOwnPasswordUseCase}.
    *
-   * @throws AccessDeniedException if the caller may not set this user's password
+   * @throws AccessDeniedException if the caller has no full access
    */
   public SetUserPasswordResult setUserPassword(SetUserPasswordRequest request) {
 
-    if (!this.accessControl.isSetPasswordAllowed(request.userId())) {
+    if (!this.accessControl.isSetPasswordAllowed()) {
       throw new AccessDeniedException(
           "Not allowed to set newPassword for user " + request.userId());
     }
