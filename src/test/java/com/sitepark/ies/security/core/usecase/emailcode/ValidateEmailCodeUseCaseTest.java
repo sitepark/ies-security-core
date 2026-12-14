@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sitepark.ies.security.core.domain.exception.EmailCodeNotRequiredException;
@@ -13,6 +15,7 @@ import com.sitepark.ies.security.core.domain.service.EmailCodeService;
 import com.sitepark.ies.security.core.domain.value.AuthenticationFailureReason;
 import com.sitepark.ies.security.core.domain.value.AuthenticationRequirement;
 import com.sitepark.ies.security.core.domain.value.AuthenticationResult;
+import com.sitepark.ies.security.core.domain.value.EmailCodeVerification;
 import com.sitepark.ies.security.core.domain.value.PartialAuthenticationState;
 import com.sitepark.ies.security.core.domain.value.PolicyDecision;
 import com.sitepark.ies.security.core.port.TotpAuthenticationProcessStore;
@@ -79,16 +82,44 @@ class ValidateEmailCodeUseCaseTest {
   @Test
   void testWrongCode() {
     this.state(AuthenticationRequirement.EMAIL_CODE_REQUIRED, "c-1");
+    when(this.emailCodeService.verify(this.user, "c-1", 1))
+        .thenReturn(EmailCodeVerification.WRONG_CODE);
     assertEquals(
         AuthenticationResult.failure(),
         this.useCase.validateEmailCode("p-1", 1),
         "a wrong code must fail");
+    verify(this.store, never()).remove(any());
+  }
+
+  @Test
+  void testLockedCode() {
+    this.state(AuthenticationRequirement.EMAIL_CODE_REQUIRED, "c-1");
+    when(this.emailCodeService.verify(this.user, "c-1", 123_456))
+        .thenReturn(EmailCodeVerification.LOCKED);
+    assertEquals(
+        AuthenticationResult.failure(AuthenticationFailureReason.EMAIL_CODE_LOCKED),
+        this.useCase.validateEmailCode("p-1", 123_456),
+        "a locked code must say so");
+    verify(this.store).remove("p-1");
+  }
+
+  @Test
+  void testExpiredCode() {
+    this.state(AuthenticationRequirement.EMAIL_CODE_REQUIRED, "c-1");
+    when(this.emailCodeService.verify(this.user, "c-1", 123_456))
+        .thenReturn(EmailCodeVerification.EXPIRED);
+    assertEquals(
+        AuthenticationResult.failure(AuthenticationFailureReason.EMAIL_CODE_EXPIRED),
+        this.useCase.validateEmailCode("p-1", 123_456),
+        "an expired code must say so");
+    verify(this.store).remove("p-1");
   }
 
   @Test
   void testSuccess() {
     this.state(AuthenticationRequirement.EMAIL_CODE_REQUIRED, "c-1");
-    when(this.emailCodeService.verify(this.user, "c-1", 123_456)).thenReturn(true);
+    when(this.emailCodeService.verify(this.user, "c-1", 123_456))
+        .thenReturn(EmailCodeVerification.VERIFIED);
     assertEquals(
         AuthenticationResult.success(this.user, "purpose"),
         this.useCase.validateEmailCode("p-1", 123_456),
@@ -98,7 +129,8 @@ class ValidateEmailCodeUseCaseTest {
   @Test
   void testRefusedByPolicy() {
     this.state(AuthenticationRequirement.EMAIL_CODE_REQUIRED, "c-1");
-    when(this.emailCodeService.verify(this.user, "c-1", 123_456)).thenReturn(true);
+    when(this.emailCodeService.verify(this.user, "c-1", 123_456))
+        .thenReturn(EmailCodeVerification.VERIFIED);
     when(this.policyService.decidePasswordLogin(this.user, true))
         .thenReturn(new PolicyDecision.Denied(AuthenticationFailureReason.PASSKEY_REQUIRED));
     assertEquals(
