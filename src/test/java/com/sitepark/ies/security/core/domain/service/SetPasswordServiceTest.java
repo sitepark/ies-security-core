@@ -30,7 +30,8 @@ class SetPasswordServiceTest {
     this.userService = mock();
     this.passwordEncoder = mock();
     this.setPasswordService =
-        new SetPasswordService(userService, passwordEncoder, () -> PasswordRules.DEFAULT);
+        new SetPasswordService(
+            userService, passwordEncoder, () -> PasswordRules.DEFAULT.withMinLength(8));
   }
 
   @Test
