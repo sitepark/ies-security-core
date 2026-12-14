@@ -213,6 +213,7 @@ class StartPasswordRecoveryUseCaseTest {
   }
 
   @Test
+  @SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
   void testEmailSendFailureThrowsException() throws EmailSendException {
 
     User user = mock(User.class);
@@ -249,6 +250,7 @@ class StartPasswordRecoveryUseCaseTest {
           this.useCase.startPasswordRecovery(request);
         },
         "Should throw StartPasswordRecoveryException when email send fails");
+    verify(this.codeVerificationService).discardChallenge("challenge-789");
   }
 
   @Test
