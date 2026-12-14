@@ -6,6 +6,7 @@ import com.sitepark.ies.security.core.port.EmailCodeSender;
 import com.sitepark.ies.security.core.port.Vault;
 import com.sitepark.ies.security.core.port.VaultProvider;
 import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
+import com.sitepark.ies.sharedkernel.email.EmailSendException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationChallenge;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationFailedException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationService;
@@ -17,7 +18,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Sends and checks the e-mail codes of logins. The codes go to the address the user confirmed when
  * setting up the e-mail code. The code verification service keeps one challenge per user, limits the
- * attempts and does not send the code of a running challenge again by itself.
+ * attempts and does not send the code of a running challenge again by itself. A failed e-mail is
+ * handled by {@link ChallengeCodeDelivery}.
  */
 public class EmailCodeService {
 
@@ -70,7 +72,19 @@ public class EmailCodeService {
     CodeVerificationChallenge challenge =
         this.codeVerificationService.startChallenge(new EmailCodeLoginPayload(user.id()));
     if (challenge.sendCode() || resend) {
-      this.emailCodeSender.send(user, address, challenge, theme);
+      try {
+        ChallengeCodeDelivery.send(
+            this.codeVerificationService,
+            challenge,
+            "login code to user "
+                + user.id()
+                + " (theme "
+                + (theme == null ? "default" : theme)
+                + ")",
+            () -> this.emailCodeSender.send(user, address, challenge, theme));
+      } catch (EmailSendException e) {
+        throw new IllegalStateException("Sending the login code failed", e);
+      }
     }
     return challenge;
   }

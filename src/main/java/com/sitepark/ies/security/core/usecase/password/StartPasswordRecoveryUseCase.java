@@ -2,6 +2,7 @@ package com.sitepark.ies.security.core.usecase.password;
 
 import com.sitepark.ies.security.core.domain.exception.StartPasswordRecoveryException;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
+import com.sitepark.ies.security.core.domain.service.ChallengeCodeDelivery;
 import com.sitepark.ies.security.core.port.UserService;
 import com.sitepark.ies.sharedkernel.email.Email;
 import com.sitepark.ies.sharedkernel.email.EmailAddress;
@@ -90,7 +91,11 @@ public final class StartPasswordRecoveryUseCase {
             .message(message)
             .build();
     try {
-      this.emailService.send(email);
+      ChallengeCodeDelivery.send(
+          this.codeVerificationService,
+          challenge,
+          "password recovery code to user " + user.id() + " (username " + user.username() + ")",
+          () -> this.emailService.send(email));
     } catch (EmailSendException e) {
       throw new StartPasswordRecoveryException("Send email failed", e);
     }
