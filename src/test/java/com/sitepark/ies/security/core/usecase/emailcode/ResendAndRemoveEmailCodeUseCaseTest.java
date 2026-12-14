@@ -1,7 +1,10 @@
 package com.sitepark.ies.security.core.usecase.emailcode;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -9,6 +12,7 @@ import com.sitepark.ies.security.core.domain.exception.EmailCodeNotRequiredExcep
 import com.sitepark.ies.security.core.domain.service.AccessControl;
 import com.sitepark.ies.security.core.domain.service.EmailCodeService;
 import com.sitepark.ies.security.core.domain.value.AuthenticationRequirement;
+import com.sitepark.ies.security.core.domain.value.EmailCodeResend;
 import com.sitepark.ies.security.core.domain.value.PartialAuthenticationState;
 import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.TotpAuthenticationProcessStore;
@@ -23,6 +27,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
+@SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
 class ResendAndRemoveEmailCodeUseCaseTest {
 
   private final User user = User.builder().id("7").username("peter").lastName("Pan").build();
@@ -38,10 +43,52 @@ class ResendAndRemoveEmailCodeUseCaseTest {
     EmailCodeService service = mock();
     when(store.retrieve("p-1"))
         .thenReturn(Optional.of(state(this.user, AuthenticationRequirement.EMAIL_CODE_REQUIRED)));
+    when(service.resend(this.user, "c-1", null)).thenReturn(EmailCodeResend.SENT);
 
-    new ResendEmailCodeUseCase(store, service).resendEmailCode("p-1");
+    assertEquals(
+        EmailCodeResend.SENT,
+        new ResendEmailCodeUseCase(store, service).resendEmailCode("p-1"),
+        "the code of the login's challenge is sent");
+    verify(store, never()).remove(any());
+  }
 
-    verify(service).resend(this.user, null);
+  @Test
+  void testResendTooSoonKeepsLogin() {
+    TotpAuthenticationProcessStore store = mock();
+    EmailCodeService service = mock();
+    when(store.retrieve("p-1"))
+        .thenReturn(Optional.of(state(this.user, AuthenticationRequirement.EMAIL_CODE_REQUIRED)));
+    when(service.resend(this.user, "c-1", null)).thenReturn(EmailCodeResend.TOO_SOON);
+
+    assertEquals(
+        EmailCodeResend.TOO_SOON,
+        new ResendEmailCodeUseCase(store, service).resendEmailCode("p-1"),
+        "within the cooldown nothing is sent");
+    verify(store, never()).remove(any());
+  }
+
+  private void assertResendEndsLogin(EmailCodeResend outcome) {
+    TotpAuthenticationProcessStore store = mock();
+    EmailCodeService service = mock();
+    when(store.retrieve("p-1"))
+        .thenReturn(Optional.of(state(this.user, AuthenticationRequirement.EMAIL_CODE_REQUIRED)));
+    when(service.resend(this.user, "c-1", null)).thenReturn(outcome);
+
+    assertEquals(
+        outcome,
+        new ResendEmailCodeUseCase(store, service).resendEmailCode("p-1"),
+        "the outcome is reported");
+    verify(store).remove("p-1");
+  }
+
+  @Test
+  void testResendLockedEndsLogin() {
+    this.assertResendEndsLogin(EmailCodeResend.LOCKED);
+  }
+
+  @Test
+  void testResendExpiredEndsLogin() {
+    this.assertResendEndsLogin(EmailCodeResend.EXPIRED);
   }
 
   @Test
@@ -64,7 +111,7 @@ class ResendAndRemoveEmailCodeUseCaseTest {
 
     new ResendEmailCodeUseCase(store, service).resendEmailCode("p-1");
 
-    verify(service).resend(this.user, theme);
+    verify(service).resend(this.user, "c-1", theme);
   }
 
   @Test
