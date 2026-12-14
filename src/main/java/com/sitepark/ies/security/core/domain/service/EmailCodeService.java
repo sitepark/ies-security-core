@@ -44,7 +44,8 @@ public class EmailCodeService {
    * @param theme the theme of the e-mail, {@code null} for the one the installation configures
    */
   public Optional<String> startLogin(User user, @Nullable EmailMessageThemeIdentifier theme) {
-    return this.address(user).map(address -> this.start(user, address, false, theme).challengeId());
+    return this.address(user.id())
+        .map(address -> this.start(user, address, false, theme).challengeId());
   }
 
   /**
@@ -53,7 +54,7 @@ public class EmailCodeService {
    * @param theme the theme of the e-mail, {@code null} for the one the installation configures
    */
   public void resend(User user, @Nullable EmailMessageThemeIdentifier theme) {
-    this.address(user).ifPresent(address -> this.start(user, address, true, theme));
+    this.address(user.id()).ifPresent(address -> this.start(user, address, true, theme));
   }
 
   /**
@@ -99,8 +100,13 @@ public class EmailCodeService {
     return challenge;
   }
 
-  private Optional<String> address(User user) {
-    Vault vault = this.vaultProvider.getUserVault(user.id());
+  /**
+   * The address the login codes of the user go to: the one confirmed when setting up the e-mail
+   * code; empty if the e-mail code is not set up. It does not follow later changes of the account
+   * address.
+   */
+  public Optional<String> address(String userId) {
+    Vault vault = this.vaultProvider.getUserVault(userId);
     if (!vault.hasSecret(VaultEntryNames.EMAIL_CODE_ADDRESS)) {
       return Optional.empty();
     }
