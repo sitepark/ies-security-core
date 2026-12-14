@@ -127,6 +127,15 @@ class ChangeOwnPasswordUseCaseTest {
   }
 
   @Test
+  void testChangesPasswordIfBlockEndsBetweenAcceptAndBlockedUntil() {
+    when(this.attemptLimiter.accept("peterpan")).thenReturn(false);
+    when(this.attemptLimiter.getBlockedUntil("peterpan")).thenReturn(null);
+    assertThat(this.useCase.changeOwnPassword("current", "new"))
+        .as("a block that has just ended must not stop the change")
+        .isEqualTo(new ChangeOwnPasswordResult.Changed());
+  }
+
+  @Test
   void testRejectsMissingAuthentication() {
     Provider<Authentication> noAuthentication = () -> null;
     ChangeOwnPasswordUseCase unauthenticated =

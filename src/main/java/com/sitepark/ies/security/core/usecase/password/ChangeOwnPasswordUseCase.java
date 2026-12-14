@@ -11,6 +11,7 @@ import com.sitepark.ies.sharedkernel.security.User;
 import com.sitepark.ies.sharedkernel.security.UserAuthentication;
 import jakarta.inject.Inject;
 import jakarta.inject.Provider;
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -69,8 +70,11 @@ public class ChangeOwnPasswordUseCase {
     }
 
     if (!this.attemptLimiter.accept(user.username())) {
-      return new ChangeOwnPasswordResult.TooManyAttempts(
-          this.attemptLimiter.getBlockedUntil(user.username()));
+      // the block can end between accept() and getBlockedUntil(), then the user may go on
+      Instant blockedUntil = this.attemptLimiter.getBlockedUntil(user.username());
+      if (blockedUntil != null) {
+        return new ChangeOwnPasswordResult.TooManyAttempts(blockedUntil);
+      }
     }
 
     if (!this.matchesCurrentPassword(user, currentPassword)) {
