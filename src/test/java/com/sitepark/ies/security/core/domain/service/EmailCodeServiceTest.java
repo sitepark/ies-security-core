@@ -3,6 +3,7 @@ package com.sitepark.ies.security.core.domain.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sitepark.ies.security.core.domain.value.EmailCodeLoginPayload;
+import com.sitepark.ies.security.core.domain.value.EmailCodeResend;
 import com.sitepark.ies.security.core.domain.value.EmailCodeVerification;
 import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.EmailCodeSender;
@@ -20,6 +22,7 @@ import com.sitepark.ies.sharedkernel.email.EmailSendException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationChallenge;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationFailedException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationFailedException.Reason;
+import com.sitepark.ies.sharedkernel.security.CodeVerificationResend;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationService;
 import com.sitepark.ies.sharedkernel.security.User;
 import java.time.Instant;
@@ -99,15 +102,91 @@ class EmailCodeServiceTest {
     verify(this.sender, never()).send(any(), any(), any(), any());
   }
 
+  private void resendAnswer(String challengeId, CodeVerificationResend.Outcome outcome) {
+    when(this.codeVerificationService.resendChallenge(new EmailCodeLoginPayload("7")))
+        .thenReturn(
+            new CodeVerificationResend(
+                new CodeVerificationChallenge(
+                    challengeId,
+                    123_456,
+                    new EmailCodeLoginPayload("7"),
+                    NOW,
+                    NOW.plusSeconds(600),
+                    0,
+                    false),
+                outcome));
+  }
+
   @Test
   void testResendSendsRunningCode() throws Exception {
     this.address();
-    CodeVerificationChallenge challenge = this.challenge("7", false);
-    when(this.codeVerificationService.startChallenge(any())).thenReturn(challenge);
+    this.resendAnswer("c-1", CodeVerificationResend.Outcome.RESEND);
 
-    this.service.resend(this.user, THEME);
+    assertEquals(
+        EmailCodeResend.SENT,
+        this.service.resend(this.user, "c-1", THEME),
+        "the running code is sent again");
+    verify(this.sender).send(eq(this.user), eq("peter@example.org"), any(), eq(THEME));
+  }
 
-    verify(this.sender).send(this.user, "peter@example.org", challenge, THEME);
+  @Test
+  void testResendTooSoonSendsNothing() throws Exception {
+    this.address();
+    this.resendAnswer("c-1", CodeVerificationResend.Outcome.TOO_SOON);
+
+    assertEquals(
+        EmailCodeResend.TOO_SOON,
+        this.service.resend(this.user, "c-1", null),
+        "within the cooldown nothing is sent");
+    verify(this.sender, never()).send(any(), any(), any(), any());
+  }
+
+  @Test
+  void testResendLockedSendsNothing() throws Exception {
+    this.address();
+    when(this.codeVerificationService.resendChallenge(any()))
+        .thenThrow(new CodeVerificationFailedException(Reason.LOCKED, "locked"));
+
+    assertEquals(
+        EmailCodeResend.LOCKED,
+        this.service.resend(this.user, "c-1", null),
+        "a locked challenge is not sent again");
+    verify(this.sender, never()).send(any(), any(), any(), any());
+  }
+
+  @Test
+  void testResendOfGoneChallengeDiscardsNewOne() throws Exception {
+    this.address();
+    this.resendAnswer("c-2", CodeVerificationResend.Outcome.NEW);
+
+    assertEquals(
+        EmailCodeResend.EXPIRED,
+        this.service.resend(this.user, "c-1", null),
+        "the code of a new challenge would not be accepted by the login");
+    verify(this.sender, never()).send(any(), any(), any(), any());
+    verify(this.codeVerificationService).discardChallenge("c-2");
+  }
+
+  @Test
+  void testResendOfOtherRunningChallengeKeepsIt() throws Exception {
+    this.address();
+    this.resendAnswer("c-2", CodeVerificationResend.Outcome.RESEND);
+
+    assertEquals(
+        EmailCodeResend.EXPIRED,
+        this.service.resend(this.user, "c-1", null),
+        "only the challenge of the login is sent");
+    verify(this.sender, never()).send(any(), any(), any(), any());
+    verify(this.codeVerificationService, never()).discardChallenge(any());
+  }
+
+  @Test
+  void testResendWithoutAddress() {
+    assertEquals(
+        EmailCodeResend.EXPIRED,
+        this.service.resend(this.user, "c-1", null),
+        "without address no code can be sent");
+    verify(this.codeVerificationService, never()).resendChallenge(any());
   }
 
   @Test
@@ -127,12 +206,12 @@ class EmailCodeServiceTest {
   @Test
   void testFailedResendKeepsChallenge() throws Exception {
     this.address();
-    when(this.codeVerificationService.startChallenge(any())).thenReturn(this.challenge("7", false));
+    this.resendAnswer("c-1", CodeVerificationResend.Outcome.RESEND);
     doThrow(new EmailSendException("smtp down")).when(this.sender).send(any(), any(), any(), any());
 
     assertThrows(
         IllegalStateException.class,
-        () -> this.service.resend(this.user, null),
+        () -> this.service.resend(this.user, "c-1", null),
         "a failed e-mail fails the resend");
     verify(this.codeVerificationService, never()).discardChallenge(any());
   }
