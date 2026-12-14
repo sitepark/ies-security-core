@@ -1,8 +1,7 @@
 package com.sitepark.ies.security.core.usecase.totp;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -53,8 +52,10 @@ class ConfirmTotpSecretUseCaseTest {
   @Test
   void testNothingToConfirm() {
     when(this.accessControl.isGenerateTotpUrlAllowed("7")).thenReturn(true);
-    assertFalse(
-        this.useCase.confirmTotpSecret("7", 123_456), "without a pending secret nothing is active");
+    assertEquals(
+        new ConfirmTotpSecretResult.NoPendingSecret(),
+        this.useCase.confirmTotpSecret("7", 123_456),
+        "without a pending secret nothing is active");
   }
 
   @Test
@@ -65,7 +66,10 @@ class ConfirmTotpSecretUseCaseTest {
     when(this.vault.loadSecret(VaultEntryNames.TOTP_SECRET_PENDING)).thenReturn("new");
     when(this.totpProvider.validateTotpCode("new", 123_456)).thenReturn(false);
 
-    assertFalse(this.useCase.confirmTotpSecret("7", 123_456), "a wrong code must not activate");
+    assertEquals(
+        new ConfirmTotpSecretResult.InvalidCode(),
+        this.useCase.confirmTotpSecret("7", 123_456),
+        "a wrong code must not activate");
     verify(this.vault, never()).storeSecret(anyString(), any());
   }
 
@@ -77,7 +81,10 @@ class ConfirmTotpSecretUseCaseTest {
     when(this.vault.loadSecret(VaultEntryNames.TOTP_SECRET_PENDING)).thenReturn("new");
     when(this.totpProvider.validateTotpCode("new", 123_456)).thenReturn(true);
 
-    assertTrue(this.useCase.confirmTotpSecret("7", 123_456), "a valid code must activate");
+    assertEquals(
+        new ConfirmTotpSecretResult.Confirmed(),
+        this.useCase.confirmTotpSecret("7", 123_456),
+        "a valid code must activate");
     verify(this.vault).storeSecret(VaultEntryNames.TOTP_SECRET, "new");
     verify(this.vault).deleteSecret(VaultEntryNames.TOTP_SECRET_PENDING);
     verify(this.vault).deleteSecret(VaultEntryNames.EMAIL_CODE_ADDRESS);
