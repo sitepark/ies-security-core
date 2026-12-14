@@ -36,8 +36,15 @@ public class ConfirmEmailCodeSetupUseCase {
     this.vaultProvider = vaultProvider;
   }
 
-  /** Returns whether the code was valid and the e-mail code is active now. */
-  public boolean confirmEmailCodeSetup(String userId, String challengeId, int code) {
+  /**
+   * Activates the e-mail code if the code is valid.
+   *
+   * @throws com.sitepark.ies.security.core.domain.exception.AuthFactorNotAllowedException if the
+   *     e-mail code is switched off
+   * @throws AccessDeniedException if the caller may not manage the e-mail code of the user
+   */
+  public ConfirmEmailCodeSetupResult confirmEmailCodeSetup(
+      String userId, String challengeId, int code) {
     this.policyService.requireFactorAllowed(AuthFactorType.EMAIL_CODE);
     if (!this.accessControl.isEmailCodeManageable(userId)) {
       throw new AccessDeniedException(
@@ -47,16 +54,18 @@ public class ConfirmEmailCodeSetupUseCase {
     try {
       challenge = this.codeVerificationService.finishChallenge(challengeId, code);
     } catch (CodeVerificationFailedException e) {
-      return false;
+      return new ConfirmEmailCodeSetupResult.CodeRejected(e.getReason());
     }
     if (!(challenge.payload() instanceof EmailCodeSetupPayload(String payloadUser, String address))
         || !payloadUser.equals(userId)) {
-      return false;
+      // a challenge of another user must not tell that it exists
+      return new ConfirmEmailCodeSetupResult.CodeRejected(
+          CodeVerificationFailedException.Reason.NOT_FOUND);
     }
     Vault vault = this.vaultProvider.getUserVault(userId);
     vault.storeSecret(VaultEntryNames.EMAIL_CODE_ADDRESS, address);
     vault.deleteSecret(VaultEntryNames.TOTP_SECRET);
     vault.deleteSecret(VaultEntryNames.TOTP_SECRET_PENDING);
-    return true;
+    return new ConfirmEmailCodeSetupResult.Confirmed();
   }
 }

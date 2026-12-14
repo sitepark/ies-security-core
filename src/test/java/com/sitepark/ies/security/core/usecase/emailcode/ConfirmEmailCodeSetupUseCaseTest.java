@@ -1,7 +1,7 @@
 package com.sitepark.ies.security.core.usecase.emailcode;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -60,15 +60,33 @@ class ConfirmEmailCodeSetupUseCaseTest {
   void testWrongCode() {
     when(this.codeVerificationService.finishChallenge("c-1", 1))
         .thenThrow(new CodeVerificationFailedException("wrong"));
-    assertFalse(this.useCase.confirmEmailCodeSetup("7", "c-1", 1), "a wrong code must not confirm");
+    assertEquals(
+        new ConfirmEmailCodeSetupResult.CodeRejected(
+            CodeVerificationFailedException.Reason.INVALID_CODE),
+        this.useCase.confirmEmailCodeSetup("7", "c-1", 1),
+        "a wrong code must not confirm");
     verify(this.vault, never()).storeSecret(any(), any());
+  }
+
+  @Test
+  void testLockedChallenge() {
+    when(this.codeVerificationService.finishChallenge("c-1", 123_456))
+        .thenThrow(
+            new CodeVerificationFailedException(
+                CodeVerificationFailedException.Reason.LOCKED, "locked"));
+    assertEquals(
+        new ConfirmEmailCodeSetupResult.CodeRejected(CodeVerificationFailedException.Reason.LOCKED),
+        this.useCase.confirmEmailCodeSetup("7", "c-1", 123_456),
+        "the reason of the rejected code must be kept");
   }
 
   @Test
   void testChallengeOfOtherUser() {
     when(this.codeVerificationService.finishChallenge("c-1", 123_456))
         .thenReturn(this.challenge("8"));
-    assertFalse(
+    assertEquals(
+        new ConfirmEmailCodeSetupResult.CodeRejected(
+            CodeVerificationFailedException.Reason.NOT_FOUND),
         this.useCase.confirmEmailCodeSetup("7", "c-1", 123_456),
         "a challenge of another user must not confirm");
   }
@@ -78,8 +96,19 @@ class ConfirmEmailCodeSetupUseCaseTest {
   void testConfirmReplacesTotp() {
     when(this.codeVerificationService.finishChallenge("c-1", 123_456))
         .thenReturn(this.challenge("7"));
-    assertTrue(this.useCase.confirmEmailCodeSetup("7", "c-1", 123_456), "a valid code confirms");
+    assertEquals(
+        new ConfirmEmailCodeSetupResult.Confirmed(),
+        this.useCase.confirmEmailCodeSetup("7", "c-1", 123_456),
+        "a valid code confirms");
     verify(this.vault).storeSecret(VaultEntryNames.EMAIL_CODE_ADDRESS, "p@example.org");
     verify(this.vault).deleteSecret(VaultEntryNames.TOTP_SECRET);
+  }
+
+  @Test
+  void testCodeRejectedNeedsReason() {
+    assertThrows(
+        NullPointerException.class,
+        () -> new ConfirmEmailCodeSetupResult.CodeRejected(null),
+        "a rejected code must name its reason");
   }
 }
