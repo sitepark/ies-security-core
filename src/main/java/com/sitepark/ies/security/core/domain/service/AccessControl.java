@@ -63,8 +63,14 @@ public class AccessControl {
     return authentication != null && authentication.hasFullAccess();
   }
 
-  public boolean isSetPasswordAllowed(final String userId) {
-    return this.isAuthenticatedUserOrHasFullAccess(userId);
+  /**
+   * Setting a password without knowing the current one is for administrators only. Users change
+   * their own password with the current one ({@code ChangeOwnPasswordUseCase}): otherwise a stolen
+   * session or token would be enough to take over the account for good.
+   */
+  public boolean isSetPasswordAllowed() {
+    Authentication authentication = this.authenticationProvider.get();
+    return authentication != null && authentication.hasFullAccess();
   }
 
   public boolean isGetPrivateTokensAllowed(String userId) {
