@@ -1,12 +1,17 @@
 package com.sitepark.ies.security.core.domain.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.sitepark.ies.security.core.domain.value.PasswordRuleViolation;
+import com.sitepark.ies.security.core.domain.value.PasswordRules;
 import com.sitepark.ies.security.core.port.UserService;
 import com.sitepark.ies.sharedkernel.security.PasswordEncoder;
 import com.sitepark.ies.sharedkernel.security.User;
@@ -24,7 +29,9 @@ class SetPasswordServiceTest {
   void setUp() {
     this.userService = mock();
     this.passwordEncoder = mock();
-    this.setPasswordService = new SetPasswordService(userService, passwordEncoder);
+    this.setPasswordService =
+        new SetPasswordService(
+            userService, passwordEncoder, () -> PasswordRules.DEFAULT.withMinLength(8));
   }
 
   @Test
@@ -134,5 +141,49 @@ class SetPasswordServiceTest {
     setPasswordService.setPassword(userId, newPassword);
 
     verify(userService).upgradePasswordHash(anyString(), eq(encodedPassword));
+  }
+
+  @Test
+  void testSetPasswordReturnsNoViolationsIfStored() {
+    User user = mock();
+    when(user.username()).thenReturn("testuser");
+    when(userService.findById("user123")).thenReturn(Optional.of(user));
+    when(passwordEncoder.encode("newPassword123")).thenReturn("encoded");
+
+    assertThat(setPasswordService.setPassword("user123", "newPassword123"))
+        .as("a stored password has no violations")
+        .isEmpty();
+  }
+
+  @Test
+  void testSetPasswordReturnsViolationsOfRejectedPassword() {
+    User user = mock();
+    when(user.username()).thenReturn("short");
+    when(userService.findById("user123")).thenReturn(Optional.of(user));
+
+    assertThat(setPasswordService.setPassword("user123", "short"))
+        .as("a short password equal to the login breaks both rules")
+        .containsExactly(PasswordRuleViolation.TOO_SHORT, PasswordRuleViolation.EQUALS_LOGIN);
+  }
+
+  @Test
+  void testSetPasswordStoresNothingForRejectedPassword() {
+    User user = mock();
+    when(user.username()).thenReturn("testuser");
+    when(userService.findById("user123")).thenReturn(Optional.of(user));
+
+    setPasswordService.setPassword("user123", "short");
+
+    verify(userService, never()).upgradePasswordHash(any(), any());
+  }
+
+  @Test
+  void testCheckUsesUsernameAsLogin() {
+    User user = mock();
+    when(user.username()).thenReturn("TestUser1");
+
+    assertThat(setPasswordService.findViolations(user, "testuser1"))
+        .as("the login rule ignores case")
+        .containsExactly(PasswordRuleViolation.EQUALS_LOGIN);
   }
 }

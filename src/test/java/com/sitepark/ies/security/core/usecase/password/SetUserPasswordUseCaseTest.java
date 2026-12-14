@@ -1,5 +1,6 @@
 package com.sitepark.ies.security.core.usecase.password;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -7,7 +8,9 @@ import static org.mockito.Mockito.when;
 
 import com.sitepark.ies.security.core.domain.service.AccessControl;
 import com.sitepark.ies.security.core.domain.service.SetPasswordService;
+import com.sitepark.ies.security.core.domain.value.PasswordRuleViolation;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -79,5 +82,34 @@ class SetUserPasswordUseCaseTest {
     this.useCase.setUserPassword(request);
 
     verify(this.setPasswordService).setPassword("user456", "anotherPass");
+  }
+
+  @Test
+  void testReturnsChangedIfPasswordIsStored() {
+    when(this.accessControl.isSetPasswordAllowed("user123")).thenReturn(true);
+    when(this.setPasswordService.setPassword("user123", "newPass123")).thenReturn(List.of());
+
+    SetUserPasswordRequest request =
+        SetUserPasswordRequest.builder().userId("user123").newPassword("newPass123").build();
+
+    assertThat(this.useCase.setUserPassword(request))
+        .as("a stored password must be reported as changed")
+        .isEqualTo(new SetUserPasswordResult.Changed());
+  }
+
+  @Test
+  void testReturnsViolationsIfPasswordIsRejected() {
+    when(this.accessControl.isSetPasswordAllowed("user123")).thenReturn(true);
+    when(this.setPasswordService.setPassword("user123", "short"))
+        .thenReturn(List.of(PasswordRuleViolation.TOO_SHORT));
+
+    SetUserPasswordRequest request =
+        SetUserPasswordRequest.builder().userId("user123").newPassword("short").build();
+
+    assertThat(this.useCase.setUserPassword(request))
+        .as("a rejected password must be reported with its violations")
+        .isEqualTo(
+            new SetUserPasswordResult.NewPasswordRejected(
+                List.of(PasswordRuleViolation.TOO_SHORT)));
   }
 }

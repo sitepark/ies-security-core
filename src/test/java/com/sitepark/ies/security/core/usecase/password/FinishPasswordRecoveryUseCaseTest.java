@@ -1,5 +1,6 @@
 package com.sitepark.ies.security.core.usecase.password;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.when;
 import com.sitepark.ies.security.core.domain.exception.FinishPasswordRecoveryException;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
 import com.sitepark.ies.security.core.domain.service.SetPasswordService;
+import com.sitepark.ies.security.core.domain.value.PasswordRuleViolation;
 import com.sitepark.ies.security.core.port.UserService;
 import com.sitepark.ies.sharedkernel.email.EmailAddress;
 import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
@@ -31,6 +33,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+// PMD counts every verifyChallenge() call, even inside when(), as an assert
+@SuppressWarnings({"PMD.UnitTestContainsTooManyAsserts", "PMD.ExcessiveImports"})
 class FinishPasswordRecoveryUseCaseTest {
 
   private AuthenticationPolicyService policyService;
@@ -81,7 +85,7 @@ class FinishPasswordRecoveryUseCaseTest {
             Instant.parse("2025-01-01T10:00:00Z"),
             Instant.parse("2025-01-01T10:15:00Z"),
             0);
-    when(this.codeVerificationService.finishChallenge("challenge-123", 123456))
+    when(this.codeVerificationService.verifyChallenge("challenge-123", 123456))
         .thenReturn(challenge);
 
     FinishPasswordRecoveryRequest request =
@@ -107,7 +111,7 @@ class FinishPasswordRecoveryUseCaseTest {
             Instant.parse("2025-01-01T10:00:00Z"),
             Instant.parse("2025-01-01T10:15:00Z"),
             0);
-    when(this.codeVerificationService.finishChallenge("challenge-123", 123456))
+    when(this.codeVerificationService.verifyChallenge("challenge-123", 123456))
         .thenReturn(challenge);
     when(this.userService.findByUsername("unknown")).thenReturn(Optional.empty());
 
@@ -139,7 +143,7 @@ class FinishPasswordRecoveryUseCaseTest {
             Instant.parse("2025-01-01T10:00:00Z"),
             Instant.parse("2025-01-01T10:15:00Z"),
             0);
-    when(this.codeVerificationService.finishChallenge("challenge-789", 789012))
+    when(this.codeVerificationService.verifyChallenge("challenge-789", 789012))
         .thenReturn(challenge);
     when(this.userService.findByUsername("validUser")).thenReturn(Optional.of(user));
 
@@ -176,7 +180,7 @@ class FinishPasswordRecoveryUseCaseTest {
             Instant.parse("2025-01-01T10:00:00Z"),
             Instant.parse("2025-01-01T10:15:00Z"),
             0);
-    when(this.codeVerificationService.finishChallenge("challenge-789", 789012))
+    when(this.codeVerificationService.verifyChallenge("challenge-789", 789012))
         .thenReturn(challenge);
     when(this.userService.findByUsername("validUser")).thenReturn(Optional.of(user));
 
@@ -213,7 +217,7 @@ class FinishPasswordRecoveryUseCaseTest {
             Instant.parse("2025-01-01T10:00:00Z"),
             Instant.parse("2025-01-01T10:15:00Z"),
             0);
-    when(this.codeVerificationService.finishChallenge("challenge-789", 789012))
+    when(this.codeVerificationService.verifyChallenge("challenge-789", 789012))
         .thenReturn(challenge);
     when(this.userService.findByUsername("validUser")).thenReturn(Optional.of(user));
 
@@ -255,7 +259,7 @@ class FinishPasswordRecoveryUseCaseTest {
             Instant.parse("2025-01-01T10:00:00Z"),
             Instant.parse("2025-01-01T10:15:00Z"),
             0);
-    when(this.codeVerificationService.finishChallenge("challenge-789", 789012))
+    when(this.codeVerificationService.verifyChallenge("challenge-789", 789012))
         .thenReturn(challenge);
     when(this.userService.findByUsername("validUser")).thenReturn(Optional.of(user));
 
@@ -292,7 +296,7 @@ class FinishPasswordRecoveryUseCaseTest {
             Instant.parse("2025-01-01T10:00:00Z"),
             Instant.parse("2025-01-01T10:15:00Z"),
             0);
-    when(this.codeVerificationService.finishChallenge(anyString(), anyInt())).thenReturn(challenge);
+    when(this.codeVerificationService.verifyChallenge(anyString(), anyInt())).thenReturn(challenge);
     when(this.userService.findByUsername("validUser")).thenReturn(Optional.of(user));
 
     TemplateEmailMessage message = mock(TemplateEmailMessage.class);
@@ -326,7 +330,7 @@ class FinishPasswordRecoveryUseCaseTest {
             Instant.parse("2025-01-01T10:00:00Z"),
             Instant.parse("2025-01-01T10:15:00Z"),
             0);
-    when(this.codeVerificationService.finishChallenge("challenge-789", 789012))
+    when(this.codeVerificationService.verifyChallenge("challenge-789", 789012))
         .thenReturn(challenge);
     when(this.userService.findByUsername("validUser")).thenReturn(Optional.of(user));
     when(this.policyService.isPasswordRecoveryAllowed(user)).thenReturn(false);
@@ -340,5 +344,79 @@ class FinishPasswordRecoveryUseCaseTest {
         () -> this.useCase.finishPasswordRecovery(request),
         "a code must not set a password after the passkey deadline");
     verify(this.setPasswordService, never()).setPassword(any(), any());
+  }
+
+  private User recoverableUser() {
+    User user = mock(User.class);
+    when(user.id()).thenReturn("user123");
+    when(user.email()).thenReturn("user@example.com");
+    when(user.toDisplayName()).thenReturn("Test User");
+    CodeVerificationChallenge challenge =
+        new CodeVerificationChallenge(
+            "challenge-789",
+            789012,
+            new PasswordRecoverPayload("validUser"),
+            Instant.parse("2025-01-01T10:00:00Z"),
+            Instant.parse("2025-01-01T10:15:00Z"),
+            0);
+    when(this.codeVerificationService.verifyChallenge("challenge-789", 789012))
+        .thenReturn(challenge);
+    when(this.userService.findByUsername("validUser")).thenReturn(Optional.of(user));
+    return user;
+  }
+
+  private static FinishPasswordRecoveryRequest request(String newPassword) {
+    return new FinishPasswordRecoveryRequest(
+        "challenge-789", 789012, newPassword, EMAIL_PARAMETERS);
+  }
+
+  @Test
+  void testReturnsFinishedIfPasswordIsStored() {
+    recoverableUser();
+    assertThat(this.useCase.finishPasswordRecovery(request("newSecurePassword")))
+        .as("a stored password must finish the recovery")
+        .isEqualTo(new FinishPasswordRecoveryResult.Finished());
+  }
+
+  @Test
+  void testReturnsViolationsOfRejectedPassword() {
+    User user = recoverableUser();
+    when(this.setPasswordService.findViolations(user, "short"))
+        .thenReturn(List.of(PasswordRuleViolation.TOO_SHORT));
+    assertThat(this.useCase.finishPasswordRecovery(request("short")))
+        .as("a rejected password must be reported with its violations")
+        .isEqualTo(
+            new FinishPasswordRecoveryResult.NewPasswordRejected(
+                List.of(PasswordRuleViolation.TOO_SHORT)));
+  }
+
+  @Test
+  void testRejectedPasswordKeepsTheCode() {
+    User user = recoverableUser();
+    when(this.setPasswordService.findViolations(user, "short"))
+        .thenReturn(List.of(PasswordRuleViolation.TOO_SHORT));
+    this.useCase.finishPasswordRecovery(request("short"));
+    verify(this.codeVerificationService, never()).finishChallenge(any(), anyInt());
+  }
+
+  @Test
+  void testRejectedPasswordIsNotStored() throws EmailSendException {
+    User user = recoverableUser();
+    when(this.setPasswordService.findViolations(user, "short"))
+        .thenReturn(List.of(PasswordRuleViolation.TOO_SHORT));
+    this.useCase.finishPasswordRecovery(request("short"));
+    verify(this.setPasswordService, never()).setPassword(any(), any());
+    verify(this.emailService, never()).send(any());
+  }
+
+  @Test
+  void testWrongCodeIsCheckedBeforeTheRules() {
+    when(this.codeVerificationService.verifyChallenge("challenge-789", 789012))
+        .thenThrow(new CodeVerificationFailedException("Invalid code"));
+    assertThrows(
+        CodeVerificationFailedException.class,
+        () -> this.useCase.finishPasswordRecovery(request("short")),
+        "a wrong code must fail before any rule can tell about the user");
+    verify(this.setPasswordService, never()).findViolations(any(), any());
   }
 }
