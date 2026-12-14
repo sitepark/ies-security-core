@@ -36,10 +36,13 @@ public class ConfirmTotpSecretUseCase {
   }
 
   /**
-   * Returns {@code true} if the code was valid and the secret is active now, {@code false} if there
-   * is no secret to confirm or the code was wrong.
+   * Activates the pending secret if the code is valid.
+   *
+   * @throws com.sitepark.ies.security.core.domain.exception.AuthFactorNotAllowedException if TOTP
+   *     is switched off
+   * @throws AccessDeniedException if the caller may not manage the TOTP of the user
    */
-  public boolean confirmTotpSecret(String userId, int totpCode) {
+  public ConfirmTotpSecretResult confirmTotpSecret(String userId, int totpCode) {
     this.policyService.requireFactorAllowed(AuthFactorType.TOTP);
     if (!this.accessControl.isGenerateTotpUrlAllowed(userId)) {
       throw new AccessDeniedException(
@@ -47,16 +50,16 @@ public class ConfirmTotpSecretUseCase {
     }
     Vault vault = this.vaultProvider.getUserVault(userId);
     if (!vault.hasSecret(VaultEntryNames.TOTP_SECRET_PENDING)) {
-      return false;
+      return new ConfirmTotpSecretResult.NoPendingSecret();
     }
     String secret = vault.loadSecret(VaultEntryNames.TOTP_SECRET_PENDING);
     if (!this.totpProvider.validateTotpCode(secret, totpCode)) {
-      return false;
+      return new ConfirmTotpSecretResult.InvalidCode();
     }
     vault.storeSecret(VaultEntryNames.TOTP_SECRET, secret);
     vault.deleteSecret(VaultEntryNames.TOTP_SECRET_PENDING);
     // a user has one code factor: the TOTP app replaces the e-mail code
     vault.deleteSecret(VaultEntryNames.EMAIL_CODE_ADDRESS);
-    return true;
+    return new ConfirmTotpSecretResult.Confirmed();
   }
 }
