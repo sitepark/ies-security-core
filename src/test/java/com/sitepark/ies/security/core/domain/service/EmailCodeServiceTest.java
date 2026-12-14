@@ -196,4 +196,18 @@ class EmailCodeServiceTest {
         this.service.verify(this.user, "c-1", 123_456),
         "the code of the user must verify");
   }
+
+  @Test
+  void testAddress() {
+    this.address();
+    assertEquals(
+        Optional.of("peter@example.org"),
+        this.service.address("7"),
+        "the confirmed address is returned");
+  }
+
+  @Test
+  void testNoAddress() {
+    assertEquals(Optional.empty(), this.service.address("7"), "no address if not set up");
+  }
 }

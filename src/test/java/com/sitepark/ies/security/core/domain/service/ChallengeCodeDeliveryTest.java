@@ -68,4 +68,40 @@ class ChallengeCodeDeliveryTest {
         "the failure is passed on");
     verify(this.codeVerificationService, never()).discardChallenge(any());
   }
+
+  @Test
+  @SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
+  void testFailedCodeDiscardsChallengeIfAsked() {
+    assertThrows(
+        EmailSendException.class,
+        () ->
+            ChallengeCodeDelivery.send(
+                this.codeVerificationService,
+                challenge(false),
+                true,
+                "test code",
+                () -> {
+                  throw new EmailSendException("smtp down");
+                }),
+        "the failure is passed on");
+    verify(this.codeVerificationService).discardChallenge("c-1");
+  }
+
+  @Test
+  @SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
+  void testFailedCodeKeepsChallengeIfAsked() {
+    assertThrows(
+        EmailSendException.class,
+        () ->
+            ChallengeCodeDelivery.send(
+                this.codeVerificationService,
+                challenge(true),
+                false,
+                "test code",
+                () -> {
+                  throw new EmailSendException("smtp down");
+                }),
+        "the failure is passed on");
+    verify(this.codeVerificationService, never()).discardChallenge(any());
+  }
 }
