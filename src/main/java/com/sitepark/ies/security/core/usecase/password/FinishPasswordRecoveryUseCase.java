@@ -3,6 +3,7 @@ package com.sitepark.ies.security.core.usecase.password;
 import com.sitepark.ies.security.core.domain.exception.FinishPasswordRecoveryException;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
 import com.sitepark.ies.security.core.domain.service.SetPasswordService;
+import com.sitepark.ies.security.core.domain.value.PasswordRuleViolation;
 import com.sitepark.ies.security.core.port.UserService;
 import com.sitepark.ies.sharedkernel.email.Email;
 import com.sitepark.ies.sharedkernel.email.EmailAddress;
@@ -18,6 +19,7 @@ import com.sitepark.ies.sharedkernel.security.CodeVerificationService;
 import com.sitepark.ies.sharedkernel.security.User;
 import jakarta.inject.Inject;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -50,9 +52,22 @@ public class FinishPasswordRecoveryUseCase {
     this.policyService = policyService;
   }
 
-  public void finishPasswordRecovery(FinishPasswordRecoveryRequest request) {
+  /**
+   * Sets the new password of a recovery if the code is correct and the password follows the password
+   * rules.
+   *
+   * <p>The code is checked first, without using it up. Only then are the policy and the password
+   * rules checked, so a wrong code never tells whether the challenge belongs to a real user. A
+   * rejected password keeps the code valid, so the user can try another password.
+   *
+   * @throws CodeVerificationFailedException if the code is wrong, the challenge cannot be finished,
+   *     or the policy does not allow the recovery
+   * @throws FinishPasswordRecoveryException if the confirmation e-mail cannot be sent
+   */
+  public FinishPasswordRecoveryResult finishPasswordRecovery(
+      FinishPasswordRecoveryRequest request) {
     CodeVerificationChallenge challenge =
-        this.codeVerificationService.finishChallenge(request.challengeId(), request.code());
+        this.codeVerificationService.verifyChallenge(request.challengeId(), request.code());
 
     if (!(challenge.payload() instanceof PasswordRecoverPayload(String username))) {
       throw new CodeVerificationFailedException("Payload is not PasswordRecoverPayload");
@@ -68,9 +83,22 @@ public class FinishPasswordRecoveryUseCase {
       throw new CodeVerificationFailedException("Password recovery not allowed by policy");
     }
 
-    this.setPasswordService.setPassword(user.id(), request.newPassword());
+    // checked before finishChallenge, so a rejected password doesn't use up the code
+    List<PasswordRuleViolation> violations =
+        this.setPasswordService.findViolations(user, request.newPassword());
+    if (!violations.isEmpty()) {
+      return new FinishPasswordRecoveryResult.NewPasswordRejected(violations);
+    }
+
+    this.codeVerificationService.finishChallenge(request.challengeId(), request.code());
+
+    violations = this.setPasswordService.setPassword(user.id(), request.newPassword());
+    if (!violations.isEmpty()) {
+      return new FinishPasswordRecoveryResult.NewPasswordRejected(violations);
+    }
 
     this.sendEmail(request, user);
+    return new FinishPasswordRecoveryResult.Finished();
   }
 
   private void sendEmail(FinishPasswordRecoveryRequest request, User user) {

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sitepark.ies.security.core.domain.service.SetPasswordService;
+import com.sitepark.ies.security.core.domain.value.PasswordRuleViolation;
 import com.sitepark.ies.security.core.port.AuthenticationAttemptLimiter;
 import com.sitepark.ies.security.core.port.UserService;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
@@ -19,6 +20,7 @@ import com.sitepark.ies.sharedkernel.security.User;
 import com.sitepark.ies.sharedkernel.security.UserAuthentication;
 import jakarta.inject.Provider;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -168,5 +170,52 @@ class ChangeOwnPasswordUseCaseTest {
         .as("the password of an LDAP user is managed by the directory")
         .isInstanceOf(AccessDeniedException.class);
     verify(this.setPasswordService, never()).setPassword(any(), any());
+  }
+
+  @Test
+  void testReturnsViolationsOfRejectedNewPassword() {
+    when(this.setPasswordService.findViolations(USER, "short"))
+        .thenReturn(List.of(PasswordRuleViolation.TOO_SHORT));
+    assertThat(this.useCase.changeOwnPassword("current", "short"))
+        .as("a new password that breaks a rule must be rejected with its violations")
+        .isEqualTo(
+            new ChangeOwnPasswordResult.NewPasswordRejected(
+                List.of(PasswordRuleViolation.TOO_SHORT)));
+  }
+
+  @Test
+  void testKeepsPasswordIfNewPasswordIsRejected() {
+    when(this.setPasswordService.findViolations(USER, "short"))
+        .thenReturn(List.of(PasswordRuleViolation.TOO_SHORT));
+    this.useCase.changeOwnPassword("current", "short");
+    verify(this.setPasswordService, never()).setPassword(any(), any());
+  }
+
+  @Test
+  void testRejectsNewPasswordEqualToCurrentPassword() {
+    assertThat(this.useCase.changeOwnPassword("current", "current"))
+        .as("the new password must differ from the current one")
+        .isEqualTo(
+            new ChangeOwnPasswordResult.NewPasswordRejected(
+                List.of(PasswordRuleViolation.EQUALS_CURRENT_PASSWORD)));
+  }
+
+  @Test
+  void testReportsAllViolationsTogether() {
+    when(this.setPasswordService.findViolations(USER, "current"))
+        .thenReturn(List.of(PasswordRuleViolation.TOO_SHORT));
+    assertThat(this.useCase.changeOwnPassword("current", "current"))
+        .as("rule violations and the current password check are reported together")
+        .isEqualTo(
+            new ChangeOwnPasswordResult.NewPasswordRejected(
+                List.of(
+                    PasswordRuleViolation.TOO_SHORT,
+                    PasswordRuleViolation.EQUALS_CURRENT_PASSWORD)));
+  }
+
+  @Test
+  void testDoesNotCheckRulesIfCurrentPasswordIsWrong() {
+    this.useCase.changeOwnPassword("wrong", "short");
+    verify(this.setPasswordService, never()).findViolations(any(), any());
   }
 }
