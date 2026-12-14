@@ -3,29 +3,76 @@ package com.sitepark.ies.security.core.domain.value;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 class PasswordRulesTest {
 
+  private static final Instant NOW = Instant.parse("2026-12-14T10:00:00Z");
+
   private static final PasswordRules ALL_CLASSES = new PasswordRules(8, 2, 2, 2, 2, null, null);
 
   @Test
-  void testDefaultAcceptsEightCharacters() {
-    assertThat(PasswordRules.DEFAULT.findViolations("abcdefgh", "peterpan"))
-        .as("by default, any password of 8 characters is accepted")
+  void testDefaultAcceptsFifteenCharacters() {
+    assertThat(PasswordRules.DEFAULT.findViolations("abcdefghijklmno", "peterpan"))
+        .as("by default, any password of 15 characters is accepted")
         .isEmpty();
   }
 
   @Test
-  void testDefaultRejectsSevenCharacters() {
-    assertThat(PasswordRules.DEFAULT.findViolations("abcdefg", "peterpan"))
-        .as("by default, a password must have at least 8 characters")
+  void testDefaultRejectsFourteenCharacters() {
+    assertThat(PasswordRules.DEFAULT.findViolations("abcdefghijklmn", "peterpan"))
+        .as("by default, a password must have at least 15 characters")
         .containsExactly(PasswordRuleViolation.TOO_SHORT);
   }
 
   @Test
+  void testDefaultMinLengthWithoutMinimumPolicy() {
+    assertThat(PasswordRules.defaultMinLength(AuthenticationPolicy.NONE, NOW))
+        .as("without a second factor the password alone protects the account")
+        .isEqualTo(15);
+  }
+
+  @Test
+  void testDefaultMinLengthWithEnforcedSecondFactor() {
+    AuthenticationPolicy policy =
+        new AuthenticationPolicy(AuthenticationPolicyLevel.SECOND_FACTOR, null);
+    assertThat(PasswordRules.defaultMinLength(policy, NOW))
+        .as("with an enforced second factor 8 characters are enough")
+        .isEqualTo(8);
+  }
+
+  @Test
+  void testDefaultMinLengthWithEnforcedPasskey() {
+    AuthenticationPolicy policy = new AuthenticationPolicy(AuthenticationPolicyLevel.PASSKEY, null);
+    assertThat(PasswordRules.defaultMinLength(policy, NOW)).isEqualTo(8);
+  }
+
+  @Test
+  void testDefaultMinLengthBeforeDeadline() {
+    AuthenticationPolicy policy =
+        new AuthenticationPolicy(AuthenticationPolicyLevel.SECOND_FACTOR, NOW.plusSeconds(60));
+    assertThat(PasswordRules.defaultMinLength(policy, NOW))
+        .as("before the deadline the password may still be the only factor")
+        .isEqualTo(15);
+  }
+
+  @Test
+  void testDefaultMinLengthAfterDeadline() {
+    AuthenticationPolicy policy =
+        new AuthenticationPolicy(AuthenticationPolicyLevel.SECOND_FACTOR, NOW.minusSeconds(60));
+    assertThat(PasswordRules.defaultMinLength(policy, NOW)).isEqualTo(8);
+  }
+
+  @Test
+  void testWithMinLengthKeepsOtherRules() {
+    assertThat(ALL_CLASSES.withMinLength(20))
+        .isEqualTo(new PasswordRules(20, 2, 2, 2, 2, null, null));
+  }
+
+  @Test
   void testDefaultRejectsLoginIgnoringCase() {
-    assertThat(PasswordRules.DEFAULT.findViolations("PeterPan", "peterpan"))
+    assertThat(PasswordRules.DEFAULT.findViolations("PeterPanNeverland", "peterpanneverland"))
         .as("the password must not equal the login, ignoring case")
         .containsExactly(PasswordRuleViolation.EQUALS_LOGIN);
   }
