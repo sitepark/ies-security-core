@@ -20,5 +20,12 @@ public enum AuthenticationFailureReason {
   /** The passkey challenge is missing or has expired; the passkey login must start again. */
   PASSKEY_CHALLENGE_EXPIRED,
   /** The installation has switched off the factor used for the login. */
-  AUTH_FACTOR_NOT_ALLOWED
+  AUTH_FACTOR_NOT_ALLOWED,
+  /**
+   * Too many wrong e-mail codes: the code is refused, the right one too, until it expires 15 minutes
+   * after it was sent. A new login before that sends no new code. The login process has ended.
+   */
+  EMAIL_CODE_LOCKED,
+  /** The e-mail code has expired; a new login sends a new code. The login process has ended. */
+  EMAIL_CODE_EXPIRED
 }
