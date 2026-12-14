@@ -202,26 +202,30 @@ class AccessControlTest {
   }
 
   @Test
-  void testIsSetPasswordAllowedAsAuthenticatedUser() {
+  void testIsSetPasswordAllowedNotForTheOwnUserWithoutFullAccess() {
     User user = mock();
     when(user.id()).thenReturn("user123");
     UserAuthentication userAuth = mock();
     when(userAuth.user()).thenReturn(user);
     AccessControl accessControl = new AccessControl(() -> userAuth, this.webAuthnProvider);
 
-    boolean result = accessControl.isSetPasswordAllowed("user123");
-
-    assertTrue(result, "Should be allowed for authenticated user");
+    assertFalse(
+        accessControl.isSetPasswordAllowed(),
+        "the own user changes the password with the current one, not by setting it");
   }
 
   @Test
   void testIsSetPasswordAllowedWithFullAccess() {
     when(this.authentication.hasFullAccess()).thenReturn(true);
-    when(webAuthnProvider.getUserIdById("cred123")).thenReturn(null);
 
-    boolean result = accessControl.isSetPasswordAllowed("user123");
+    assertTrue(accessControl.isSetPasswordAllowed(), "Should be allowed with full access");
+  }
 
-    assertTrue(result, "Should be allowed with full access");
+  @Test
+  void testIsSetPasswordAllowedWithoutAuthentication() {
+    AccessControl accessControl = new AccessControl(() -> null, this.webAuthnProvider);
+
+    assertFalse(accessControl.isSetPasswordAllowed(), "Should not be allowed without login");
   }
 
   @Test
