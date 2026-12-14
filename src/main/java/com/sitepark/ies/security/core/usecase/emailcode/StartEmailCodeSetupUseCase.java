@@ -3,11 +3,13 @@ package com.sitepark.ies.security.core.usecase.emailcode;
 import com.sitepark.ies.security.core.domain.exception.NoEmailAddressException;
 import com.sitepark.ies.security.core.domain.service.AccessControl;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
+import com.sitepark.ies.security.core.domain.service.ChallengeCodeDelivery;
 import com.sitepark.ies.security.core.domain.value.AuthFactorType;
 import com.sitepark.ies.security.core.domain.value.EmailCodeSetupPayload;
 import com.sitepark.ies.security.core.port.EmailCodeSender;
 import com.sitepark.ies.security.core.port.UserService;
 import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
+import com.sitepark.ies.sharedkernel.email.EmailSendException;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationChallenge;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationService;
@@ -72,8 +74,28 @@ public class StartEmailCodeSetupUseCase {
     CodeVerificationChallenge challenge =
         this.codeVerificationService.startChallenge(new EmailCodeSetupPayload(userId, address));
     if (challenge.sendCode()) {
-      this.emailCodeSender.send(user, address, challenge, theme);
+      this.sendCode(user, address, challenge, theme);
     }
     return challenge.challengeId();
+  }
+
+  private void sendCode(
+      User user,
+      String address,
+      CodeVerificationChallenge challenge,
+      @Nullable EmailMessageThemeIdentifier theme) {
+    try {
+      ChallengeCodeDelivery.send(
+          this.codeVerificationService,
+          challenge,
+          "code to set up the e-mail code to user "
+              + user.id()
+              + " (theme "
+              + (theme == null ? "default" : theme)
+              + ")",
+          () -> this.emailCodeSender.send(user, address, challenge, theme));
+    } catch (EmailSendException e) {
+      throw new IllegalStateException("Sending the code to set up the e-mail code failed", e);
+    }
   }
 }

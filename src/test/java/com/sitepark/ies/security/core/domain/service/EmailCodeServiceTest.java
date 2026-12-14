@@ -2,8 +2,10 @@ package com.sitepark.ies.security.core.domain.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -15,6 +17,7 @@ import com.sitepark.ies.security.core.port.EmailCodeSender;
 import com.sitepark.ies.security.core.port.Vault;
 import com.sitepark.ies.security.core.port.VaultProvider;
 import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
+import com.sitepark.ies.sharedkernel.email.EmailSendException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationChallenge;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationFailedException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationService;
@@ -65,7 +68,7 @@ class EmailCodeServiceTest {
   }
 
   @Test
-  void testStartLoginSendsCode() {
+  void testStartLoginSendsCode() throws Exception {
     this.address();
     CodeVerificationChallenge challenge = this.challenge("7", true);
     when(this.codeVerificationService.startChallenge(any())).thenReturn(challenge);
@@ -76,7 +79,7 @@ class EmailCodeServiceTest {
   }
 
   @Test
-  void testStartLoginSendsCodeWithTheme() {
+  void testStartLoginSendsCodeWithTheme() throws Exception {
     this.address();
     CodeVerificationChallenge challenge = this.challenge("7", true);
     when(this.codeVerificationService.startChallenge(any())).thenReturn(challenge);
@@ -87,7 +90,7 @@ class EmailCodeServiceTest {
   }
 
   @Test
-  void testStartLoginDoesNotSendRunningCodeAgain() {
+  void testStartLoginDoesNotSendRunningCodeAgain() throws Exception {
     this.address();
     when(this.codeVerificationService.startChallenge(any())).thenReturn(this.challenge("7", false));
 
@@ -97,7 +100,7 @@ class EmailCodeServiceTest {
   }
 
   @Test
-  void testResendSendsRunningCode() {
+  void testResendSendsRunningCode() throws Exception {
     this.address();
     CodeVerificationChallenge challenge = this.challenge("7", false);
     when(this.codeVerificationService.startChallenge(any())).thenReturn(challenge);
@@ -105,6 +108,33 @@ class EmailCodeServiceTest {
     this.service.resend(this.user, THEME);
 
     verify(this.sender).send(this.user, "peter@example.org", challenge, THEME);
+  }
+
+  @Test
+  void testFailedLoginCodeDiscardsChallenge() throws Exception {
+    this.address();
+    CodeVerificationChallenge challenge = this.challenge("7", true);
+    when(this.codeVerificationService.startChallenge(any())).thenReturn(challenge);
+    doThrow(new EmailSendException("smtp down")).when(this.sender).send(any(), any(), any(), any());
+
+    assertThrows(
+        IllegalStateException.class,
+        () -> this.service.startLogin(this.user, null),
+        "a failed e-mail fails the login");
+    verify(this.codeVerificationService).discardChallenge("c-1");
+  }
+
+  @Test
+  void testFailedResendKeepsChallenge() throws Exception {
+    this.address();
+    when(this.codeVerificationService.startChallenge(any())).thenReturn(this.challenge("7", false));
+    doThrow(new EmailSendException("smtp down")).when(this.sender).send(any(), any(), any(), any());
+
+    assertThrows(
+        IllegalStateException.class,
+        () -> this.service.resend(this.user, null),
+        "a failed e-mail fails the resend");
+    verify(this.codeVerificationService, never()).discardChallenge(any());
   }
 
   @Test

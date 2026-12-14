@@ -17,6 +17,7 @@ import com.sitepark.ies.security.core.domain.value.EmailCodeSetupPayload;
 import com.sitepark.ies.security.core.port.EmailCodeSender;
 import com.sitepark.ies.security.core.port.UserService;
 import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
+import com.sitepark.ies.sharedkernel.email.EmailSendException;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationChallenge;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationService;
@@ -86,7 +87,7 @@ class StartEmailCodeSetupUseCaseTest {
 
   @Test
   @SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
-  void testStart() {
+  void testStart() throws Exception {
     User user =
         User.builder().id("7").username("peter").lastName("Pan").email("p@example.org").build();
     when(this.accessControl.isEmailCodeManageable("7")).thenReturn(true);
@@ -108,7 +109,7 @@ class StartEmailCodeSetupUseCaseTest {
 
   @Test
   @SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
-  void testStartWithTheme() {
+  void testStartWithTheme() throws Exception {
     User user =
         User.builder().id("7").username("peter").lastName("Pan").email("p@example.org").build();
     when(this.accessControl.isEmailCodeManageable("7")).thenReturn(true);
@@ -127,5 +128,31 @@ class StartEmailCodeSetupUseCaseTest {
     assertEquals(
         "c-1", this.useCase.startEmailCodeSetup("7", THEME), "the challenge id is returned");
     verify(this.sender).send(user, "p@example.org", challenge, THEME);
+  }
+
+  @Test
+  @SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
+  void testFailedSendDiscardsChallenge() throws Exception {
+    User user =
+        User.builder().id("7").username("peter").lastName("Pan").email("p@example.org").build();
+    when(this.accessControl.isEmailCodeManageable("7")).thenReturn(true);
+    when(this.userService.findById("7")).thenReturn(Optional.of(user));
+    Instant now = Instant.parse("2026-11-17T10:00:00Z");
+    CodeVerificationChallenge challenge =
+        new CodeVerificationChallenge(
+            "c-1",
+            123_456,
+            new EmailCodeSetupPayload("7", "p@example.org"),
+            now,
+            now.plusSeconds(600),
+            0);
+    when(this.codeVerificationService.startChallenge(any())).thenReturn(challenge);
+    doThrow(new EmailSendException("smtp down")).when(this.sender).send(any(), any(), any(), any());
+
+    assertThrows(
+        IllegalStateException.class,
+        () -> this.useCase.startEmailCodeSetup("7"),
+        "a failed e-mail fails the setup");
+    verify(this.codeVerificationService).discardChallenge("c-1");
   }
 }
