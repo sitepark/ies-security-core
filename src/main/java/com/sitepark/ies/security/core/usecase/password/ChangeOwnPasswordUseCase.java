@@ -1,6 +1,7 @@
 package com.sitepark.ies.security.core.usecase.password;
 
 import com.sitepark.ies.security.core.domain.service.SetPasswordService;
+import com.sitepark.ies.security.core.domain.value.PasswordRuleViolation;
 import com.sitepark.ies.security.core.port.AuthenticationAttemptLimiter;
 import com.sitepark.ies.security.core.port.UserService;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
@@ -12,15 +13,21 @@ import com.sitepark.ies.sharedkernel.security.UserAuthentication;
 import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 import java.time.Instant;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Lets the authenticated user replace their own password. The new password is only set if the
  * current password matches.
  *
- * <p>A wrong current password counts as a failed login attempt of the user, so the current password
- * cannot be guessed through this use case once the attempt limit is reached. Both outcomes are
- * returned as {@link ChangeOwnPasswordResult}.
+ * <p>The checks run in this order: block, current password, password rules. A wrong current
+ * password counts as a failed login attempt of the user, so the current password
+ * cannot be guessed through this use case once the attempt limit is reached. The new password must
+ * follow the password rules and must not equal the current one. All outcomes are returned as {@link
+ * ChangeOwnPasswordResult}.
  *
  * <p>Only users with an internal identity have a password here; the password of an LDAP user is
  * managed by the directory.
@@ -58,6 +65,28 @@ public class ChangeOwnPasswordUseCase {
    */
   public ChangeOwnPasswordResult changeOwnPassword(String currentPassword, String newPassword) {
 
+    User user = this.authenticatedInternalUser();
+
+    Instant blockedUntil = this.blockedUntil(user);
+    if (blockedUntil != null) {
+      return new ChangeOwnPasswordResult.TooManyAttempts(blockedUntil);
+    }
+
+    if (!this.matchesCurrentPassword(user, currentPassword)) {
+      this.attemptLimiter.onFailedLogin(user.username());
+      return new ChangeOwnPasswordResult.CurrentPasswordMismatch();
+    }
+    this.attemptLimiter.onSuccessfulLogin(user.username());
+
+    List<PasswordRuleViolation> violations =
+        this.setPasswordIfValid(user, currentPassword, newPassword);
+    if (!violations.isEmpty()) {
+      return new ChangeOwnPasswordResult.NewPasswordRejected(violations);
+    }
+    return new ChangeOwnPasswordResult.Changed();
+  }
+
+  private User authenticatedInternalUser() {
     Authentication authentication = this.authenticationProvider.get();
     if (!(authentication instanceof UserAuthentication userAuthentication)) {
       throw new AccessDeniedException("Only an authenticated user can change their own password");
@@ -68,23 +97,29 @@ public class ChangeOwnPasswordUseCase {
       throw new AccessDeniedException(
           "The password of user " + user.username() + " is not managed by this system");
     }
+    return user;
+  }
 
-    if (!this.attemptLimiter.accept(user.username())) {
-      // the block can end between accept() and getBlockedUntil(), then the user may go on
-      Instant blockedUntil = this.attemptLimiter.getBlockedUntil(user.username());
-      if (blockedUntil != null) {
-        return new ChangeOwnPasswordResult.TooManyAttempts(blockedUntil);
-      }
+  private @Nullable Instant blockedUntil(User user) {
+    if (this.attemptLimiter.accept(user.username())) {
+      return null;
     }
+    // the block can end between accept() and getBlockedUntil(), then the user may go on
+    return this.attemptLimiter.getBlockedUntil(user.username());
+  }
 
-    if (!this.matchesCurrentPassword(user, currentPassword)) {
-      this.attemptLimiter.onFailedLogin(user.username());
-      return new ChangeOwnPasswordResult.CurrentPasswordMismatch();
+  /** Returns the violations of the new password, or stores it and returns an empty list. */
+  private List<PasswordRuleViolation> setPasswordIfValid(
+      User user, String currentPassword, String newPassword) {
+    Set<PasswordRuleViolation> violations = EnumSet.noneOf(PasswordRuleViolation.class);
+    violations.addAll(this.setPasswordService.findViolations(user, newPassword));
+    if (newPassword.equals(currentPassword)) {
+      violations.add(PasswordRuleViolation.EQUALS_CURRENT_PASSWORD);
     }
-    this.attemptLimiter.onSuccessfulLogin(user.username());
-
-    this.setPasswordService.setPassword(user.id(), newPassword);
-    return new ChangeOwnPasswordResult.Changed();
+    if (!violations.isEmpty()) {
+      return List.copyOf(violations);
+    }
+    return this.setPasswordService.setPassword(user.id(), newPassword);
   }
 
   private boolean matchesCurrentPassword(User user, String currentPassword) {
