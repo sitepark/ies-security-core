@@ -1,6 +1,7 @@
 package com.sitepark.ies.security.core.domain.service;
 
 import com.sitepark.ies.security.core.domain.value.EmailCodeLoginPayload;
+import com.sitepark.ies.security.core.domain.value.EmailCodeVerification;
 import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.EmailCodeSender;
 import com.sitepark.ies.security.core.port.Vault;
@@ -55,16 +56,25 @@ public class EmailCodeService {
     this.address(user).ifPresent(address -> this.start(user, address, true, theme));
   }
 
-  /** Returns whether the code belongs to the challenge of a login of the user. */
-  public boolean verify(User user, String challengeId, int code) {
+  /**
+   * Checks the code of the challenge of a login of the user. A code of another user's challenge
+   * counts as wrong code.
+   */
+  public EmailCodeVerification verify(User user, String challengeId, int code) {
     CodeVerificationChallenge challenge;
     try {
       challenge = this.codeVerificationService.finishChallenge(challengeId, code);
     } catch (CodeVerificationFailedException e) {
-      return false;
+      return switch (e.getReason()) {
+        case LOCKED -> EmailCodeVerification.LOCKED;
+        case EXPIRED, NOT_FOUND -> EmailCodeVerification.EXPIRED;
+        case INVALID_CODE -> EmailCodeVerification.WRONG_CODE;
+      };
     }
     return challenge.payload() instanceof EmailCodeLoginPayload(String userId)
-        && userId.equals(user.id());
+            && userId.equals(user.id())
+        ? EmailCodeVerification.VERIFIED
+        : EmailCodeVerification.WRONG_CODE;
   }
 
   private CodeVerificationChallenge start(

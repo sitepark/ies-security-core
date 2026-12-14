@@ -1,9 +1,7 @@
 package com.sitepark.ies.security.core.domain.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -12,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sitepark.ies.security.core.domain.value.EmailCodeLoginPayload;
+import com.sitepark.ies.security.core.domain.value.EmailCodeVerification;
 import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.EmailCodeSender;
 import com.sitepark.ies.security.core.port.Vault;
@@ -20,6 +19,7 @@ import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.email.EmailSendException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationChallenge;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationFailedException;
+import com.sitepark.ies.sharedkernel.security.CodeVerificationFailedException.Reason;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationService;
 import com.sitepark.ies.sharedkernel.security.User;
 import java.time.Instant;
@@ -141,21 +141,59 @@ class EmailCodeServiceTest {
   void testVerifyWrongCode() {
     when(this.codeVerificationService.finishChallenge("c-1", 1))
         .thenThrow(new CodeVerificationFailedException("wrong"));
-    assertFalse(this.service.verify(this.user, "c-1", 1), "a wrong code must not verify");
+    assertEquals(
+        EmailCodeVerification.WRONG_CODE,
+        this.service.verify(this.user, "c-1", 1),
+        "a wrong code must not verify");
+  }
+
+  @Test
+  void testVerifyLockedCode() {
+    when(this.codeVerificationService.finishChallenge("c-1", 123_456))
+        .thenThrow(new CodeVerificationFailedException(Reason.LOCKED, "locked"));
+    assertEquals(
+        EmailCodeVerification.LOCKED,
+        this.service.verify(this.user, "c-1", 123_456),
+        "a locked challenge refuses the right code too");
+  }
+
+  @Test
+  void testVerifyExpiredCode() {
+    when(this.codeVerificationService.finishChallenge("c-1", 123_456))
+        .thenThrow(new CodeVerificationFailedException(Reason.EXPIRED, "expired"));
+    assertEquals(
+        EmailCodeVerification.EXPIRED,
+        this.service.verify(this.user, "c-1", 123_456),
+        "an expired challenge is reported as expired");
+  }
+
+  @Test
+  void testVerifyUnknownChallengeCountsAsExpired() {
+    when(this.codeVerificationService.finishChallenge("c-1", 123_456))
+        .thenThrow(new CodeVerificationFailedException(Reason.NOT_FOUND, "not found"));
+    assertEquals(
+        EmailCodeVerification.EXPIRED,
+        this.service.verify(this.user, "c-1", 123_456),
+        "a challenge that is gone needs a new login, as an expired one");
   }
 
   @Test
   void testVerifyCodeOfOtherUser() {
     when(this.codeVerificationService.finishChallenge("c-1", 123_456))
         .thenReturn(this.challenge("8", true));
-    assertFalse(
-        this.service.verify(this.user, "c-1", 123_456), "a code of another user must not verify");
+    assertEquals(
+        EmailCodeVerification.WRONG_CODE,
+        this.service.verify(this.user, "c-1", 123_456),
+        "a code of another user must not verify");
   }
 
   @Test
   void testVerify() {
     when(this.codeVerificationService.finishChallenge("c-1", 123_456))
         .thenReturn(this.challenge("7", true));
-    assertTrue(this.service.verify(this.user, "c-1", 123_456), "the code of the user must verify");
+    assertEquals(
+        EmailCodeVerification.VERIFIED,
+        this.service.verify(this.user, "c-1", 123_456),
+        "the code of the user must verify");
   }
 }
