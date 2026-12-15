@@ -74,7 +74,7 @@ class ChangeOwnPasswordUseCaseTest {
   @Test
   void testSetsNewPasswordIfCurrentPasswordMatches() {
     this.useCase.changeOwnPassword("current", "new");
-    verify(this.setPasswordService).setPassword("1", "new");
+    verify(this.setPasswordService).changePassword("1", "new");
   }
 
   @Test
@@ -93,7 +93,7 @@ class ChangeOwnPasswordUseCaseTest {
   @Test
   void testKeepsPasswordIfCurrentPasswordIsWrong() {
     this.useCase.changeOwnPassword("wrong", "new");
-    verify(this.setPasswordService, never()).setPassword(any(), any());
+    verify(this.setPasswordService, never()).changePassword(any(), any());
   }
 
   @Test
@@ -125,7 +125,7 @@ class ChangeOwnPasswordUseCaseTest {
     when(this.attemptLimiter.accept("peterpan")).thenReturn(false);
     when(this.attemptLimiter.getBlockedUntil("peterpan")).thenReturn(Instant.EPOCH);
     this.useCase.changeOwnPassword("current", "new");
-    verify(this.setPasswordService, never()).setPassword(any(), any());
+    verify(this.setPasswordService, never()).changePassword(any(), any());
   }
 
   @Test
@@ -169,7 +169,7 @@ class ChangeOwnPasswordUseCaseTest {
     assertThatThrownBy(() -> this.useCase.changeOwnPassword("current", "new"))
         .as("the password of an LDAP user is managed by the directory")
         .isInstanceOf(AccessDeniedException.class);
-    verify(this.setPasswordService, never()).setPassword(any(), any());
+    verify(this.setPasswordService, never()).changePassword(any(), any());
   }
 
   @Test
@@ -188,7 +188,7 @@ class ChangeOwnPasswordUseCaseTest {
     when(this.setPasswordService.findViolations(USER, "short"))
         .thenReturn(List.of(PasswordRuleViolation.TOO_SHORT));
     this.useCase.changeOwnPassword("current", "short");
-    verify(this.setPasswordService, never()).setPassword(any(), any());
+    verify(this.setPasswordService, never()).changePassword(any(), any());
   }
 
   @Test

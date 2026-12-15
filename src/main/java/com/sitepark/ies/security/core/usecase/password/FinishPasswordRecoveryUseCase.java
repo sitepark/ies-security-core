@@ -92,7 +92,7 @@ public class FinishPasswordRecoveryUseCase {
 
     this.codeVerificationService.finishChallenge(request.challengeId(), request.code());
 
-    violations = this.setPasswordService.setPassword(user.id(), request.newPassword());
+    violations = this.setPasswordService.changePassword(user.id(), request.newPassword());
     if (!violations.isEmpty()) {
       return new FinishPasswordRecoveryResult.NewPasswordRejected(violations);
     }
