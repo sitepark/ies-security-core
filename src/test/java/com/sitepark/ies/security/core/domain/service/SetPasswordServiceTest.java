@@ -178,6 +178,73 @@ class SetPasswordServiceTest {
   }
 
   @Test
+  void testSetPasswordDoesNotRenewExpiry() {
+    User user = mock();
+    when(user.username()).thenReturn("testuser");
+    when(userService.findById("user123")).thenReturn(Optional.of(user));
+    when(passwordEncoder.encode("newPassword123")).thenReturn("encoded");
+
+    setPasswordService.setPassword("user123", "newPassword123");
+
+    verify(userService, never()).changePasswordHash(any(), any());
+  }
+
+  @Test
+  void testChangePasswordStoresHashWithChangePasswordHash() {
+    User user = mock();
+    when(user.username()).thenReturn("testuser");
+    when(userService.findById("user123")).thenReturn(Optional.of(user));
+    when(passwordEncoder.encode("newPassword123")).thenReturn("encoded");
+
+    setPasswordService.changePassword("user123", "newPassword123");
+
+    verify(userService).changePasswordHash("testuser", "encoded");
+  }
+
+  @Test
+  void testChangePasswordDoesNotUpgradeHash() {
+    User user = mock();
+    when(user.username()).thenReturn("testuser");
+    when(userService.findById("user123")).thenReturn(Optional.of(user));
+    when(passwordEncoder.encode("newPassword123")).thenReturn("encoded");
+
+    setPasswordService.changePassword("user123", "newPassword123");
+
+    verify(userService, never()).upgradePasswordHash(any(), any());
+  }
+
+  @Test
+  void testChangePasswordReturnsViolationsOfRejectedPassword() {
+    User user = mock();
+    when(user.username()).thenReturn("short");
+    when(userService.findById("user123")).thenReturn(Optional.of(user));
+
+    assertThat(setPasswordService.changePassword("user123", "short"))
+        .as("a short password equal to the login breaks both rules")
+        .containsExactly(PasswordRuleViolation.TOO_SHORT, PasswordRuleViolation.EQUALS_LOGIN);
+  }
+
+  @Test
+  void testChangePasswordStoresNothingForRejectedPassword() {
+    User user = mock();
+    when(user.username()).thenReturn("testuser");
+    when(userService.findById("user123")).thenReturn(Optional.of(user));
+
+    setPasswordService.changePassword("user123", "short");
+
+    verify(userService, never()).changePasswordHash(any(), any());
+  }
+
+  @Test
+  void testChangePasswordWithUserNotFound() {
+    when(userService.findById("nonexistent")).thenReturn(Optional.empty());
+
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> setPasswordService.changePassword("nonexistent", "newPassword123"));
+  }
+
+  @Test
   void testCheckUsesUsernameAsLogin() {
     User user = mock();
     when(user.username()).thenReturn("TestUser1");

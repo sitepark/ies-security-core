@@ -7,6 +7,7 @@ import com.sitepark.ies.sharedkernel.security.PasswordEncoder;
 import com.sitepark.ies.sharedkernel.security.User;
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 /** Sets a user's password, but only one that follows the password rules of the installation. */
 public class SetPasswordService {
@@ -32,12 +33,29 @@ public class SetPasswordService {
   }
 
   /**
-   * Stores the new password if it follows the password rules.
+   * Stores a password someone else set for the user, if it follows the password rules. The expiry
+   * date of the password stays as it is.
    *
    * @return the rules the new password breaks; empty if the password was stored
    * @throws IllegalArgumentException if there is no user with this id
    */
   public List<PasswordRuleViolation> setPassword(String userId, String newPassword) {
+    return this.store(userId, newPassword, this.userService::upgradePasswordHash);
+  }
+
+  /**
+   * Stores a password the user chose themselves, if it follows the password rules. This also
+   * renews the expiry date of the password, where passwords expire.
+   *
+   * @return the rules the new password breaks; empty if the password was stored
+   * @throws IllegalArgumentException if there is no user with this id
+   */
+  public List<PasswordRuleViolation> changePassword(String userId, String newPassword) {
+    return this.store(userId, newPassword, this.userService::changePasswordHash);
+  }
+
+  private List<PasswordRuleViolation> store(
+      String userId, String newPassword, BiConsumer<String, String> storeHash) {
     User user =
         this.userService
             .findById(userId)
@@ -50,7 +68,7 @@ public class SetPasswordService {
     }
 
     String encodedPassword = this.passwordEncoder.encode(newPassword);
-    this.userService.upgradePasswordHash(user.username(), encodedPassword);
+    storeHash.accept(user.username(), encodedPassword);
     return List.of();
   }
 }
