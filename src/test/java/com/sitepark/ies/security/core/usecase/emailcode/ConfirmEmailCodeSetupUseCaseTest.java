@@ -10,7 +10,9 @@ import static org.mockito.Mockito.when;
 
 import com.sitepark.ies.security.core.domain.service.AccessControl;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
 import com.sitepark.ies.security.core.domain.value.EmailCodeSetupPayload;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.Vault;
 import com.sitepark.ies.security.core.port.VaultProvider;
@@ -28,6 +30,7 @@ class ConfirmEmailCodeSetupUseCaseTest {
   private CodeVerificationService codeVerificationService;
   private Vault vault;
   private ConfirmEmailCodeSetupUseCase useCase;
+  private SecurityChangeReporter changeReporter;
 
   @BeforeEach
   void setUp() {
@@ -37,12 +40,14 @@ class ConfirmEmailCodeSetupUseCaseTest {
     this.vault = mock();
     VaultProvider vaultProvider = mock();
     when(vaultProvider.getUserVault("7")).thenReturn(this.vault);
+    this.changeReporter = mock();
     this.useCase =
         new ConfirmEmailCodeSetupUseCase(
             accessControl,
             mock(AuthenticationPolicyService.class),
             this.codeVerificationService,
-            vaultProvider);
+            vaultProvider,
+            this.changeReporter);
   }
 
   private CodeVerificationChallenge challenge(String userId) {
@@ -102,6 +107,7 @@ class ConfirmEmailCodeSetupUseCaseTest {
         "a valid code confirms");
     verify(this.vault).storeSecret(VaultEntryNames.EMAIL_CODE_ADDRESS, "p@example.org");
     verify(this.vault).deleteSecret(VaultEntryNames.TOTP_SECRET);
+    verify(this.changeReporter).report(SecurityChangeType.EMAIL_CODE_SET_UP, "7", null);
   }
 
   @Test

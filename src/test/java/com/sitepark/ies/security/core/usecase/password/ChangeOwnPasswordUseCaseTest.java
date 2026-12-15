@@ -8,8 +8,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
 import com.sitepark.ies.security.core.domain.service.SetPasswordService;
 import com.sitepark.ies.security.core.domain.value.PasswordRuleViolation;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.port.AuthenticationAttemptLimiter;
 import com.sitepark.ies.security.core.port.UserService;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
@@ -39,6 +41,7 @@ class ChangeOwnPasswordUseCaseTest {
   private UserService userService;
   private AuthenticationAttemptLimiter attemptLimiter;
   private SetPasswordService setPasswordService;
+  private SecurityChangeReporter changeReporter;
 
   private ChangeOwnPasswordUseCase useCase;
 
@@ -49,6 +52,7 @@ class ChangeOwnPasswordUseCaseTest {
     PasswordEncoder passwordEncoder = mock();
     this.attemptLimiter = mock();
     this.setPasswordService = mock();
+    this.changeReporter = mock();
 
     when(this.attemptLimiter.accept("peterpan")).thenReturn(true);
     when(this.userService.getPasswordHash("1")).thenReturn(Optional.of("hash"));
@@ -61,7 +65,8 @@ class ChangeOwnPasswordUseCaseTest {
             this.userService,
             passwordEncoder,
             this.attemptLimiter,
-            this.setPasswordService);
+            this.setPasswordService,
+            this.changeReporter);
   }
 
   @Test
@@ -69,6 +74,12 @@ class ChangeOwnPasswordUseCaseTest {
     assertThat(this.useCase.changeOwnPassword("current", "new"))
         .as("a matching current password must lead to the change")
         .isEqualTo(new ChangeOwnPasswordResult.Changed());
+  }
+
+  @Test
+  void testReportsPasswordChange() {
+    this.useCase.changeOwnPassword("current", "new");
+    verify(this.changeReporter).report(SecurityChangeType.PASSWORD_CHANGED, "1", null);
   }
 
   @Test
@@ -146,7 +157,8 @@ class ChangeOwnPasswordUseCaseTest {
             this.userService,
             mock(),
             this.attemptLimiter,
-            this.setPasswordService);
+            this.setPasswordService,
+            this.changeReporter);
     assertThatThrownBy(() -> unauthenticated.changeOwnPassword("current", "new"))
         .as("without an authenticated user there is no own password")
         .isInstanceOf(AccessDeniedException.class);

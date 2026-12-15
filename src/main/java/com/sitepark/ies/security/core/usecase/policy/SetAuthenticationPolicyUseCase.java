@@ -2,8 +2,10 @@ package com.sitepark.ies.security.core.usecase.policy;
 
 import com.sitepark.ies.security.core.domain.service.AccessControl;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
 import com.sitepark.ies.security.core.domain.value.AuthenticationPolicy;
 import com.sitepark.ies.security.core.domain.value.AuthenticationPolicyLevel;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.port.AuthenticationPolicyRepository;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import jakarta.inject.Inject;
@@ -20,14 +22,18 @@ public class SetAuthenticationPolicyUseCase {
 
   private final AuthenticationPolicyService policyService;
 
+  private final SecurityChangeReporter changeReporter;
+
   @Inject
   protected SetAuthenticationPolicyUseCase(
       AccessControl accessControl,
       AuthenticationPolicyRepository repository,
-      AuthenticationPolicyService policyService) {
+      AuthenticationPolicyService policyService,
+      SecurityChangeReporter changeReporter) {
     this.accessControl = accessControl;
     this.repository = repository;
     this.policyService = policyService;
+    this.changeReporter = changeReporter;
   }
 
   public void setAuthenticationPolicy(String userId, AuthenticationPolicy policy) {
@@ -42,5 +48,6 @@ public class SetAuthenticationPolicyUseCase {
     } else {
       this.repository.set(userId, policy);
     }
+    this.changeReporter.report(SecurityChangeType.POLICY_CHANGED, userId, null);
   }
 }
