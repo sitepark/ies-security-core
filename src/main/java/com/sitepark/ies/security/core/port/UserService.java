@@ -11,7 +11,14 @@ public interface UserService {
 
   Optional<String> getPasswordHash(String userId);
 
+  /** Replaces the hash of the same password with a stronger one, for example after a login. */
   void upgradePasswordHash(String username, String upgradedHash);
+
+  /**
+   * Stores a password the user chose themselves. Unlike {@link #upgradePasswordHash(String,
+   * String)}, this also renews the expiry date of the password, where passwords expire.
+   */
+  void changePasswordHash(String username, String newHash);
 
   /**
    * Users who log in via external systems may not yet have been created in this system or their

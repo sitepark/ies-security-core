@@ -160,7 +160,7 @@ class FinishPasswordRecoveryUseCaseTest {
 
     this.useCase.finishPasswordRecovery(request);
 
-    verify(this.setPasswordService).setPassword("user123", "newSecurePassword");
+    verify(this.setPasswordService).changePassword("user123", "newSecurePassword");
   }
 
   @Test
@@ -343,7 +343,7 @@ class FinishPasswordRecoveryUseCaseTest {
         CodeVerificationFailedException.class,
         () -> this.useCase.finishPasswordRecovery(request),
         "a code must not set a password after the passkey deadline");
-    verify(this.setPasswordService, never()).setPassword(any(), any());
+    verify(this.setPasswordService, never()).changePassword(any(), any());
   }
 
   private User recoverableUser() {
@@ -405,7 +405,7 @@ class FinishPasswordRecoveryUseCaseTest {
     when(this.setPasswordService.findViolations(user, "short"))
         .thenReturn(List.of(PasswordRuleViolation.TOO_SHORT));
     this.useCase.finishPasswordRecovery(request("short"));
-    verify(this.setPasswordService, never()).setPassword(any(), any());
+    verify(this.setPasswordService, never()).changePassword(any(), any());
     verify(this.emailService, never()).send(any());
   }
 
