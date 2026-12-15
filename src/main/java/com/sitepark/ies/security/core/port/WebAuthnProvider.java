@@ -17,16 +17,19 @@ public interface WebAuthnProvider {
    *
    * @throws WebAuthnException on internal failures
    */
-  String startRegistration(User user, URI origin, String applicationName, String passkeyName);
+  String startRegistration(
+      User user, URI origin, String applicationName, @Nullable String passkeyName);
 
   /**
    * Finishes a registration.
+   *
+   * @return the registered passkey with its id
    *
    * @throws WebAuthnInvalidRequestException if the credential JSON cannot be parsed
    * @throws WebAuthnChallengeExpiredException if the challenge is missing or expired
    * @throws WebAuthnVerificationFailedException if the verification of the registration failed
    */
-  void finishRegistration(String publicKeyCredentialJson);
+  WebAuthnRegisteredCredential finishRegistration(String publicKeyCredentialJson);
 
   /**
    * Starts an assertion.
@@ -51,6 +54,9 @@ public interface WebAuthnProvider {
   List<WebAuthnRegisteredCredential> findRegisteredCredentialByUserId(String userId);
 
   void removeRegisteredCredential(String id);
+
+  /** Sets the name of a passkey; {@code null} removes it. */
+  void renameRegisteredCredential(String id, @Nullable String name);
 
   String getUserIdById(String id);
 }
