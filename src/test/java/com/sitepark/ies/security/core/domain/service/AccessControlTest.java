@@ -178,6 +178,25 @@ class AccessControlTest {
   }
 
   @Test
+  void testIsWebAuthnRenameRegisteredCredentialAllowedWithFullAccess() {
+    when(this.authentication.hasFullAccess()).thenReturn(true);
+    when(webAuthnProvider.getUserIdById("cred123")).thenReturn("user123");
+
+    assertTrue(
+        accessControl.isWebAuthnRenameRegisteredCredentialAllowed("cred123"),
+        "Should be allowed with full access");
+  }
+
+  @Test
+  void testIsWebAuthnRenameRegisteredCredentialAllowedWithUnknownCredential() {
+    when(webAuthnProvider.getUserIdById("cred123")).thenReturn(null);
+
+    assertFalse(
+        accessControl.isWebAuthnRenameRegisteredCredentialAllowed("cred123"),
+        "Should not be allowed when the passkey is unknown");
+  }
+
+  @Test
   void testIsWebAuthnRemoveRegisteredCredentialsAllowedWithNullUserId() {
     when(webAuthnProvider.getUserIdById("cred123")).thenReturn(null);
 
