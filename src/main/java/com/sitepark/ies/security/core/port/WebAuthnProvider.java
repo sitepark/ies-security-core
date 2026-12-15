@@ -6,6 +6,7 @@ import com.sitepark.ies.security.core.domain.exception.WebAuthnException;
 import com.sitepark.ies.security.core.domain.exception.WebAuthnInvalidRequestException;
 import com.sitepark.ies.security.core.domain.exception.WebAuthnVerificationFailedException;
 import com.sitepark.ies.security.core.domain.value.WebAuthnAssertionFinishResult;
+import com.sitepark.ies.security.core.domain.value.WebAuthnRegistrationFinishResult;
 import com.sitepark.ies.sharedkernel.security.User;
 import java.net.URI;
 import java.util.List;
@@ -23,13 +24,12 @@ public interface WebAuthnProvider {
   /**
    * Finishes a registration.
    *
-   * @return the registered passkey with its id
-   *
+   * @return the registered passkey with its id and the user it belongs to
    * @throws WebAuthnInvalidRequestException if the credential JSON cannot be parsed
    * @throws WebAuthnChallengeExpiredException if the challenge is missing or expired
    * @throws WebAuthnVerificationFailedException if the verification of the registration failed
    */
-  WebAuthnRegisteredCredential finishRegistration(String publicKeyCredentialJson);
+  WebAuthnRegistrationFinishResult finishRegistration(String publicKeyCredentialJson);
 
   /**
    * Starts an assertion.

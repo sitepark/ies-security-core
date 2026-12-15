@@ -3,6 +3,8 @@ package com.sitepark.ies.security.core.usecase.token;
 import com.sitepark.ies.security.core.domain.entity.AccessToken;
 import com.sitepark.ies.security.core.domain.exception.InvalidAccessTokenException;
 import com.sitepark.ies.security.core.domain.service.AccessControl;
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.domain.value.TokenType;
 import com.sitepark.ies.security.core.port.AccessTokenRepository;
 import com.sitepark.ies.security.core.port.TokenService;
@@ -25,6 +27,8 @@ public class CreateImpersonationTokenUserCase {
 
   private final Clock clock;
 
+  private final SecurityChangeReporter changeReporter;
+
   private static final Logger LOGGER = LogManager.getLogger();
 
   @Inject
@@ -33,12 +37,14 @@ public class CreateImpersonationTokenUserCase {
       AccessControl accessControl,
       TokenService tokenService,
       UserService userService,
-      Clock clock) {
+      Clock clock,
+      SecurityChangeReporter changeReporter) {
     this.repository = repository;
     this.accessControl = accessControl;
     this.tokenService = tokenService;
     this.userService = userService;
     this.clock = clock;
+    this.changeReporter = changeReporter;
   }
 
   public CreateTokenResult createImpersonationToken(CreateImpersonationTokenRequest request) {
@@ -68,6 +74,7 @@ public class CreateImpersonationTokenUserCase {
     }
 
     AccessToken entity = this.repository.create(accessToken, tokenDigest);
+    this.changeReporter.report(SecurityChangeType.TOKEN_CREATED, request.userId(), request.name());
 
     return new CreateTokenResult(entity, token);
   }

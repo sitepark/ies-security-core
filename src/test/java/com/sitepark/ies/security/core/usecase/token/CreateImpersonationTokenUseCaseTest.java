@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 
 import com.sitepark.ies.security.core.domain.exception.InvalidAccessTokenException;
 import com.sitepark.ies.security.core.domain.service.AccessControl;
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.port.AccessTokenRepository;
 import com.sitepark.ies.security.core.port.TokenService;
 import com.sitepark.ies.security.core.port.UserService;
@@ -29,6 +31,7 @@ class CreateImpersonationTokenUseCaseTest {
   private final Clock fixedClock =
       Clock.fixed(Instant.parse("2025-06-30T10:00:00Z"), ZoneId.of("UTC"));
 
+  private SecurityChangeReporter changeReporter;
   private CreateImpersonationTokenUserCase useCase;
 
   @BeforeEach
@@ -37,6 +40,7 @@ class CreateImpersonationTokenUseCaseTest {
     this.accessControl = mock();
     this.userService = mock();
     TokenService tokenService = mock();
+    this.changeReporter = mock();
 
     this.useCase =
         new CreateImpersonationTokenUserCase(
@@ -44,7 +48,8 @@ class CreateImpersonationTokenUseCaseTest {
             this.accessControl,
             tokenService,
             this.userService,
-            this.fixedClock);
+            this.fixedClock,
+            this.changeReporter);
   }
 
   @Test
@@ -77,6 +82,7 @@ class CreateImpersonationTokenUseCaseTest {
   }
 
   @Test
+  @SuppressWarnings("PMD.UnitTestContainsTooManyAsserts")
   void testCreate() {
 
     when(this.accessControl.isImpersonationTokensManageable()).thenReturn(true);
@@ -87,5 +93,6 @@ class CreateImpersonationTokenUseCaseTest {
         new CreateImpersonationTokenRequest("123", "Test Token", null));
 
     verify(this.accessTokenRepository).create(any(), any());
+    verify(this.changeReporter).report(SecurityChangeType.TOKEN_CREATED, "123", "Test Token");
   }
 }
