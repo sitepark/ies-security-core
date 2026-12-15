@@ -46,6 +46,10 @@ public class AccessControl {
     return userId != null && this.isWebAuthnGetRegisteredCredentialsAllowed(userId);
   }
 
+  public boolean isWebAuthnRenameRegisteredCredentialAllowed(String id) {
+    return this.isWebAuthnRemoveRegisteredCredentialsAllowed(id);
+  }
+
   public boolean isEmailCodeManageable(String userId) {
     return this.isAuthenticatedUserOrHasFullAccess(userId);
   }
