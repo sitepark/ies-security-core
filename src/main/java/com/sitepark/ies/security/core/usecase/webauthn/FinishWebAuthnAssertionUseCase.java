@@ -12,6 +12,7 @@ import com.sitepark.ies.security.core.port.WebAuthnProvider;
 import com.sitepark.ies.sharedkernel.security.User;
 import jakarta.inject.Inject;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 public class FinishWebAuthnAssertionUseCase {
 
@@ -30,14 +31,21 @@ public class FinishWebAuthnAssertionUseCase {
     this.webAuthnProvider = webAuthnProvider;
   }
 
-  public AuthenticationResult finishWebAuthnAssertion(String publicKeyCredentialJson) {
+  /**
+   * Finishes the login with a passkey.
+   *
+   * @param userAgent the user agent of the request, stored as last use of the passkey; {@code
+   *     null} if the request has none
+   */
+  public AuthenticationResult finishWebAuthnAssertion(
+      String publicKeyCredentialJson, @Nullable String userAgent) {
     if (!this.policyService.isFactorAllowed(AuthFactorType.PASSKEY)) {
       return AuthenticationResult.failure(AuthenticationFailureReason.AUTH_FACTOR_NOT_ALLOWED);
     }
 
     WebAuthnAssertionFinishResult result;
     try {
-      result = this.webAuthnProvider.finishAssertion(publicKeyCredentialJson);
+      result = this.webAuthnProvider.finishAssertion(publicKeyCredentialJson, userAgent);
     } catch (WebAuthnChallengeExpiredException e) {
       return AuthenticationResult.failure(AuthenticationFailureReason.PASSKEY_CHALLENGE_EXPIRED);
     } catch (WebAuthnVerificationFailedException e) {
