@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.sitepark.ies.security.core.domain.service.AccessControl;
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.Vault;
 import com.sitepark.ies.security.core.port.VaultProvider;
@@ -18,6 +21,7 @@ class RemoveTotpSecretUseCaseTest {
 
   private VaultProvider vaultProvider;
   private AccessControl accessControl;
+  private SecurityChangeReporter changeReporter;
 
   private RemoveTotpSecretUseCase useCase;
 
@@ -25,8 +29,9 @@ class RemoveTotpSecretUseCaseTest {
   void setUp() {
     this.vaultProvider = mock();
     this.accessControl = mock();
+    this.changeReporter = mock();
 
-    this.useCase = new RemoveTotpSecretUseCase(vaultProvider, accessControl);
+    this.useCase = new RemoveTotpSecretUseCase(vaultProvider, accessControl, changeReporter);
   }
 
   @Test
@@ -46,10 +51,24 @@ class RemoveTotpSecretUseCaseTest {
 
     Vault vault = mock();
     when(vaultProvider.getUserVault(any())).thenReturn(vault);
+    when(vault.hasSecret(VaultEntryNames.TOTP_SECRET)).thenReturn(true);
 
     useCase.removeTotpSecret(userId);
 
     verify(vault).deleteSecret(VaultEntryNames.TOTP_SECRET);
     verify(vault).deleteSecret(VaultEntryNames.TOTP_SECRET_PENDING);
+    verify(changeReporter).report(SecurityChangeType.TOTP_REMOVED, userId, null);
+  }
+
+  @Test
+  void removeAbortedSetupReportsNothing() {
+    String userId = "userId";
+    when(accessControl.isGenerateTotpUrlAllowed(userId)).thenReturn(true);
+    Vault vault = mock();
+    when(vaultProvider.getUserVault(any())).thenReturn(vault);
+
+    useCase.removeTotpSecret(userId);
+
+    verifyNoInteractions(changeReporter);
   }
 }

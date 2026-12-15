@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.sitepark.ies.security.core.domain.service.AccessControl;
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
 import com.sitepark.ies.security.core.domain.service.SetPasswordService;
 import com.sitepark.ies.security.core.domain.value.PasswordRuleViolation;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +21,7 @@ class SetUserPasswordUseCaseTest {
 
   private SetPasswordService setPasswordService;
   private AccessControl accessControl;
+  private SecurityChangeReporter changeReporter;
 
   private SetUserPasswordUseCase useCase;
 
@@ -25,8 +29,11 @@ class SetUserPasswordUseCaseTest {
   void setUp() {
     this.setPasswordService = mock();
     this.accessControl = mock();
+    this.changeReporter = mock();
 
-    this.useCase = new SetUserPasswordUseCase(this.setPasswordService, this.accessControl);
+    this.useCase =
+        new SetUserPasswordUseCase(
+            this.setPasswordService, this.accessControl, this.changeReporter);
   }
 
   @Test
@@ -95,6 +102,29 @@ class SetUserPasswordUseCaseTest {
     assertThat(this.useCase.setUserPassword(request))
         .as("a stored password must be reported as changed")
         .isEqualTo(new SetUserPasswordResult.Changed());
+  }
+
+  @Test
+  void testReportsPasswordChange() {
+    when(this.accessControl.isSetPasswordAllowed()).thenReturn(true);
+    when(this.setPasswordService.setPassword("user123", "newPass123")).thenReturn(List.of());
+
+    this.useCase.setUserPassword(
+        SetUserPasswordRequest.builder().userId("user123").newPassword("newPass123").build());
+
+    verify(this.changeReporter).report(SecurityChangeType.PASSWORD_CHANGED, "user123", null);
+  }
+
+  @Test
+  void testReportsNothingIfPasswordIsRejected() {
+    when(this.accessControl.isSetPasswordAllowed()).thenReturn(true);
+    when(this.setPasswordService.setPassword("user123", "short"))
+        .thenReturn(List.of(PasswordRuleViolation.TOO_SHORT));
+
+    this.useCase.setUserPassword(
+        SetUserPasswordRequest.builder().userId("user123").newPassword("short").build());
+
+    verifyNoInteractions(this.changeReporter);
   }
 
   @Test

@@ -2,7 +2,9 @@ package com.sitepark.ies.security.core.usecase.totp;
 
 import com.sitepark.ies.security.core.domain.service.AccessControl;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
 import com.sitepark.ies.security.core.domain.value.AuthFactorType;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.TotpProvider;
 import com.sitepark.ies.security.core.port.Vault;
@@ -22,14 +24,17 @@ public class ConfirmTotpSecretUseCase {
   private final AccessControl accessControl;
 
   private final AuthenticationPolicyService policyService;
+  private final SecurityChangeReporter changeReporter;
 
   @Inject
   protected ConfirmTotpSecretUseCase(
       TotpProvider totpProvider,
       VaultProvider vaultProvider,
       AccessControl accessControl,
-      AuthenticationPolicyService policyService) {
+      AuthenticationPolicyService policyService,
+      SecurityChangeReporter changeReporter) {
     this.policyService = policyService;
+    this.changeReporter = changeReporter;
     this.totpProvider = totpProvider;
     this.vaultProvider = vaultProvider;
     this.accessControl = accessControl;
@@ -60,6 +65,7 @@ public class ConfirmTotpSecretUseCase {
     vault.deleteSecret(VaultEntryNames.TOTP_SECRET_PENDING);
     // a user has one code factor: the TOTP app replaces the e-mail code
     vault.deleteSecret(VaultEntryNames.EMAIL_CODE_ADDRESS);
+    this.changeReporter.report(SecurityChangeType.TOTP_SET_UP, userId, null);
     return new ConfirmTotpSecretResult.Confirmed();
   }
 }

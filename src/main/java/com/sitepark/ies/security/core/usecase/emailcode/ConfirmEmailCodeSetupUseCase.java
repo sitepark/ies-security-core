@@ -2,8 +2,10 @@ package com.sitepark.ies.security.core.usecase.emailcode;
 
 import com.sitepark.ies.security.core.domain.service.AccessControl;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
 import com.sitepark.ies.security.core.domain.value.AuthFactorType;
 import com.sitepark.ies.security.core.domain.value.EmailCodeSetupPayload;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.Vault;
 import com.sitepark.ies.security.core.port.VaultProvider;
@@ -23,17 +25,20 @@ public class ConfirmEmailCodeSetupUseCase {
   private final AuthenticationPolicyService policyService;
   private final CodeVerificationService codeVerificationService;
   private final VaultProvider vaultProvider;
+  private final SecurityChangeReporter changeReporter;
 
   @Inject
   protected ConfirmEmailCodeSetupUseCase(
       AccessControl accessControl,
       AuthenticationPolicyService policyService,
       CodeVerificationService codeVerificationService,
-      VaultProvider vaultProvider) {
+      VaultProvider vaultProvider,
+      SecurityChangeReporter changeReporter) {
     this.accessControl = accessControl;
     this.policyService = policyService;
     this.codeVerificationService = codeVerificationService;
     this.vaultProvider = vaultProvider;
+    this.changeReporter = changeReporter;
   }
 
   /**
@@ -66,6 +71,7 @@ public class ConfirmEmailCodeSetupUseCase {
     vault.storeSecret(VaultEntryNames.EMAIL_CODE_ADDRESS, address);
     vault.deleteSecret(VaultEntryNames.TOTP_SECRET);
     vault.deleteSecret(VaultEntryNames.TOTP_SECRET_PENDING);
+    this.changeReporter.report(SecurityChangeType.EMAIL_CODE_SET_UP, userId, null);
     return new ConfirmEmailCodeSetupResult.Confirmed();
   }
 }

@@ -10,6 +10,8 @@ import static org.mockito.Mockito.when;
 
 import com.sitepark.ies.security.core.domain.entity.AccessToken;
 import com.sitepark.ies.security.core.domain.exception.InvalidAccessTokenException;
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.domain.value.TokenType;
 import com.sitepark.ies.security.core.port.AccessTokenRepository;
 import com.sitepark.ies.security.core.port.TokenService;
@@ -34,10 +36,12 @@ class CreatePrivateTokenUseCaseTest {
   private final Clock fixedClock =
       Clock.fixed(Instant.parse("2025-06-30T10:00:00Z"), ZoneId.of("UTC"));
 
+  private SecurityChangeReporter changeReporter;
   private CreatePrivateTokenUserCase useCase;
 
   @BeforeEach
   void setUp() {
+    this.changeReporter = mock();
     this.authentication = mock(Authentication.class);
     this.accessTokenRepository = mock();
     this.tokenService = mock();
@@ -49,7 +53,8 @@ class CreatePrivateTokenUseCaseTest {
             this.accessTokenRepository,
             this.tokenService,
             this.userService,
-            this.fixedClock);
+            this.fixedClock,
+            this.changeReporter);
   }
 
   @Test
@@ -78,7 +83,8 @@ class CreatePrivateTokenUseCaseTest {
             this.accessTokenRepository,
             this.tokenService,
             this.userService,
-            this.fixedClock);
+            this.fixedClock,
+            this.changeReporter);
 
     assertThrows(
         InvalidAccessTokenException.class,
@@ -115,7 +121,8 @@ class CreatePrivateTokenUseCaseTest {
             this.accessTokenRepository,
             this.tokenService,
             this.userService,
-            this.fixedClock);
+            this.fixedClock,
+            this.changeReporter);
 
     useCase.createPrivateToken(new CreatePrivateTokenRequest("Test Token", null));
 
@@ -149,7 +156,8 @@ class CreatePrivateTokenUseCaseTest {
             this.accessTokenRepository,
             this.tokenService,
             this.userService,
-            this.fixedClock);
+            this.fixedClock,
+            this.changeReporter);
 
     useCase.createPrivateToken(new CreatePrivateTokenRequest("Test Token", null));
 
@@ -183,7 +191,8 @@ class CreatePrivateTokenUseCaseTest {
             this.accessTokenRepository,
             this.tokenService,
             this.userService,
-            this.fixedClock);
+            this.fixedClock,
+            this.changeReporter);
 
     useCase.createPrivateToken(new CreatePrivateTokenRequest("Test Token", null));
 
@@ -217,7 +226,8 @@ class CreatePrivateTokenUseCaseTest {
             this.accessTokenRepository,
             this.tokenService,
             this.userService,
-            this.fixedClock);
+            this.fixedClock,
+            this.changeReporter);
 
     useCase.createPrivateToken(new CreatePrivateTokenRequest("Test Token", null));
 
@@ -251,7 +261,8 @@ class CreatePrivateTokenUseCaseTest {
             this.accessTokenRepository,
             this.tokenService,
             this.userService,
-            this.fixedClock);
+            this.fixedClock,
+            this.changeReporter);
 
     CreateTokenResult result =
         useCase.createPrivateToken(new CreatePrivateTokenRequest("Test Token", null));
@@ -289,7 +300,8 @@ class CreatePrivateTokenUseCaseTest {
             this.accessTokenRepository,
             this.tokenService,
             this.userService,
-            this.fixedClock);
+            this.fixedClock,
+            this.changeReporter);
 
     CreateTokenResult result =
         useCase.createPrivateToken(new CreatePrivateTokenRequest("Test Token", null));
@@ -329,10 +341,36 @@ class CreatePrivateTokenUseCaseTest {
             this.accessTokenRepository,
             this.tokenService,
             this.userService,
-            this.fixedClock);
+            this.fixedClock,
+            this.changeReporter);
 
     useCase.createPrivateToken(new CreatePrivateTokenRequest("Test Token", expiresAt));
 
     verify(this.accessTokenRepository).create(any(), anyString());
+  }
+
+  @Test
+  void testReportsCreatedToken() {
+
+    UserAuthentication userAuthentication = mock(UserAuthentication.class);
+    User user = mock(User.class);
+    when(user.id()).thenReturn("123");
+    when(userAuthentication.user()).thenReturn(user);
+    when(this.userService.findById(anyString())).thenReturn(Optional.of(user));
+    when(this.tokenService.generateToken()).thenReturn("generated-token");
+    when(this.tokenService.digestToken(anyString())).thenReturn("digested-token");
+
+    CreatePrivateTokenUserCase useCase =
+        new CreatePrivateTokenUserCase(
+            () -> userAuthentication,
+            this.accessTokenRepository,
+            this.tokenService,
+            this.userService,
+            this.fixedClock,
+            this.changeReporter);
+
+    useCase.createPrivateToken(new CreatePrivateTokenRequest("Test Token", null));
+
+    verify(this.changeReporter).report(SecurityChangeType.TOKEN_CREATED, "123", "Test Token");
   }
 }
