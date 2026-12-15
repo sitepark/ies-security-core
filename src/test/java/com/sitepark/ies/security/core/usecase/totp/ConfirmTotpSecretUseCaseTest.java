@@ -11,6 +11,8 @@ import static org.mockito.Mockito.when;
 
 import com.sitepark.ies.security.core.domain.service.AccessControl;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.TotpProvider;
 import com.sitepark.ies.security.core.port.Vault;
@@ -24,11 +26,13 @@ class ConfirmTotpSecretUseCaseTest {
   private TotpProvider totpProvider;
   private AccessControl accessControl;
   private Vault vault;
+  private SecurityChangeReporter changeReporter;
   private ConfirmTotpSecretUseCase useCase;
 
   @BeforeEach
   void setUp() {
     this.totpProvider = mock();
+    this.changeReporter = mock();
     this.accessControl = mock();
     this.vault = mock();
     VaultProvider vaultProvider = mock();
@@ -38,7 +42,8 @@ class ConfirmTotpSecretUseCaseTest {
             this.totpProvider,
             vaultProvider,
             this.accessControl,
-            mock(AuthenticationPolicyService.class));
+            mock(AuthenticationPolicyService.class),
+            this.changeReporter);
   }
 
   @Test
@@ -88,5 +93,6 @@ class ConfirmTotpSecretUseCaseTest {
     verify(this.vault).storeSecret(VaultEntryNames.TOTP_SECRET, "new");
     verify(this.vault).deleteSecret(VaultEntryNames.TOTP_SECRET_PENDING);
     verify(this.vault).deleteSecret(VaultEntryNames.EMAIL_CODE_ADDRESS);
+    verify(this.changeReporter).report(SecurityChangeType.TOTP_SET_UP, "7", null);
   }
 }

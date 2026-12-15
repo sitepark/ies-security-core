@@ -1,6 +1,7 @@
 package com.sitepark.ies.security.core.usecase.password;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -198,6 +199,37 @@ class FinishPasswordRecoveryUseCaseTest {
     this.useCase.finishPasswordRecovery(request);
 
     verify(this.emailService).send(any());
+  }
+
+  @Test
+  void testUserWithoutEmailAddressGetsNoEmail() throws EmailSendException {
+
+    User user = mock(User.class);
+    when(user.id()).thenReturn("user123");
+    when(user.email()).thenReturn(null);
+
+    PasswordRecoverPayload payload = new PasswordRecoverPayload("validUser");
+    CodeVerificationChallenge challenge =
+        new CodeVerificationChallenge(
+            "challenge-789",
+            789012,
+            payload,
+            Instant.parse("2025-01-01T10:00:00Z"),
+            Instant.parse("2025-01-01T10:15:00Z"),
+            0);
+    when(this.codeVerificationService.verifyChallenge("challenge-789", 789012))
+        .thenReturn(challenge);
+    when(this.userService.findByUsername("validUser")).thenReturn(Optional.of(user));
+
+    FinishPasswordRecoveryRequest request =
+        new FinishPasswordRecoveryRequest(
+            "challenge-789", 789012, "newSecurePassword", EMAIL_PARAMETERS);
+
+    assertEquals(
+        new FinishPasswordRecoveryResult.Finished(),
+        this.useCase.finishPasswordRecovery(request),
+        "a user without an e-mail address must still recover the password");
+    verify(this.emailService, never()).send(any());
   }
 
   @Test

@@ -1,7 +1,9 @@
 package com.sitepark.ies.security.core.usecase.password;
 
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
 import com.sitepark.ies.security.core.domain.service.SetPasswordService;
 import com.sitepark.ies.security.core.domain.value.PasswordRuleViolation;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.port.AuthenticationAttemptLimiter;
 import com.sitepark.ies.security.core.port.UserService;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
@@ -44,18 +46,22 @@ public class ChangeOwnPasswordUseCase {
 
   private final SetPasswordService setPasswordService;
 
+  private final SecurityChangeReporter changeReporter;
+
   @Inject
   protected ChangeOwnPasswordUseCase(
       Provider<Authentication> authenticationProvider,
       UserService userService,
       PasswordEncoder passwordEncoder,
       AuthenticationAttemptLimiter attemptLimiter,
-      SetPasswordService setPasswordService) {
+      SetPasswordService setPasswordService,
+      SecurityChangeReporter changeReporter) {
     this.authenticationProvider = authenticationProvider;
     this.userService = userService;
     this.passwordEncoder = passwordEncoder;
     this.attemptLimiter = attemptLimiter;
     this.setPasswordService = setPasswordService;
+    this.changeReporter = changeReporter;
   }
 
   /**
@@ -83,6 +89,7 @@ public class ChangeOwnPasswordUseCase {
     if (!violations.isEmpty()) {
       return new ChangeOwnPasswordResult.NewPasswordRejected(violations);
     }
+    this.changeReporter.report(SecurityChangeType.PASSWORD_CHANGED, user.id(), null);
     return new ChangeOwnPasswordResult.Changed();
   }
 

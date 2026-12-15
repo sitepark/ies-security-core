@@ -97,7 +97,10 @@ public class FinishPasswordRecoveryUseCase {
       return new FinishPasswordRecoveryResult.NewPasswordRejected(violations);
     }
 
-    this.sendEmail(request, user);
+    // a user without an e-mail address is valid: the password is changed, nothing is sent
+    if (user.email() != null) {
+      this.sendEmail(request, user);
+    }
     return new FinishPasswordRecoveryResult.Finished();
   }
 
@@ -113,8 +116,7 @@ public class FinishPasswordRecoveryUseCase {
                 configurer ->
                     configurer.set(
                         EmailAddress.builder()
-                            .address(
-                                Objects.requireNonNull(user.email(), "user has no email address"))
+                            .address(Objects.requireNonNull(user.email()))
                             .name(user.toDisplayName())
                             .build()))
             .message(message)

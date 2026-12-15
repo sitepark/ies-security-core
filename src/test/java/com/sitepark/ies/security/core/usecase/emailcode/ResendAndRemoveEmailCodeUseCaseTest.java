@@ -11,9 +11,11 @@ import static org.mockito.Mockito.when;
 import com.sitepark.ies.security.core.domain.exception.EmailCodeNotRequiredException;
 import com.sitepark.ies.security.core.domain.service.AccessControl;
 import com.sitepark.ies.security.core.domain.service.EmailCodeService;
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
 import com.sitepark.ies.security.core.domain.value.AuthenticationRequirement;
 import com.sitepark.ies.security.core.domain.value.EmailCodeResend;
 import com.sitepark.ies.security.core.domain.value.PartialAuthenticationState;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.TotpAuthenticationProcessStore;
 import com.sitepark.ies.security.core.port.Vault;
@@ -128,7 +130,7 @@ class ResendAndRemoveEmailCodeUseCaseTest {
 
   @Test
   void testRemoveAccessDenied() {
-    RemoveEmailCodeUseCase useCase = new RemoveEmailCodeUseCase(mock(), mock());
+    RemoveEmailCodeUseCase useCase = new RemoveEmailCodeUseCase(mock(), mock(), mock());
     assertThrows(
         AccessDeniedException.class,
         () -> useCase.removeEmailCode("7"),
@@ -143,8 +145,26 @@ class ResendAndRemoveEmailCodeUseCaseTest {
     VaultProvider vaultProvider = mock();
     when(vaultProvider.getUserVault("7")).thenReturn(vault);
 
-    new RemoveEmailCodeUseCase(accessControl, vaultProvider).removeEmailCode("7");
+    when(vault.hasSecret(VaultEntryNames.EMAIL_CODE_ADDRESS)).thenReturn(true);
+    SecurityChangeReporter changeReporter = mock();
+
+    new RemoveEmailCodeUseCase(accessControl, vaultProvider, changeReporter).removeEmailCode("7");
 
     verify(vault).deleteSecret(VaultEntryNames.EMAIL_CODE_ADDRESS);
+    verify(changeReporter).report(SecurityChangeType.EMAIL_CODE_REMOVED, "7", null);
+  }
+
+  @Test
+  void testRemoveWithoutEmailCodeReportsNothing() {
+    AccessControl accessControl = mock();
+    when(accessControl.isEmailCodeManageable("7")).thenReturn(true);
+    Vault vault = mock();
+    VaultProvider vaultProvider = mock();
+    when(vaultProvider.getUserVault("7")).thenReturn(vault);
+    SecurityChangeReporter changeReporter = mock();
+
+    new RemoveEmailCodeUseCase(accessControl, vaultProvider, changeReporter).removeEmailCode("7");
+
+    verify(changeReporter, never()).report(any(), any(), any());
   }
 }

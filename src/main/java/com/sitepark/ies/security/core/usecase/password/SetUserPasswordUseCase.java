@@ -1,8 +1,10 @@
 package com.sitepark.ies.security.core.usecase.password;
 
 import com.sitepark.ies.security.core.domain.service.AccessControl;
+import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
 import com.sitepark.ies.security.core.domain.service.SetPasswordService;
 import com.sitepark.ies.security.core.domain.value.PasswordRuleViolation;
+import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import jakarta.inject.Inject;
 import java.util.List;
@@ -13,11 +15,16 @@ public class SetUserPasswordUseCase {
 
   private final AccessControl accessControl;
 
+  private final SecurityChangeReporter changeReporter;
+
   @Inject
   protected SetUserPasswordUseCase(
-      SetPasswordService setPasswordService, AccessControl accessControl) {
+      SetPasswordService setPasswordService,
+      AccessControl accessControl,
+      SecurityChangeReporter changeReporter) {
     this.setPasswordService = setPasswordService;
     this.accessControl = accessControl;
+    this.changeReporter = changeReporter;
   }
 
   /**
@@ -39,6 +46,7 @@ public class SetUserPasswordUseCase {
     if (!violations.isEmpty()) {
       return new SetUserPasswordResult.NewPasswordRejected(violations);
     }
+    this.changeReporter.report(SecurityChangeType.PASSWORD_CHANGED, request.userId(), null);
     return new SetUserPasswordResult.Changed();
   }
 }
