@@ -9,6 +9,7 @@ import com.sitepark.ies.security.core.domain.value.WebAuthnAssertionFinishResult
 import com.sitepark.ies.sharedkernel.security.User;
 import java.net.URI;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 public interface WebAuthnProvider {
   /**
@@ -35,14 +36,17 @@ public interface WebAuthnProvider {
   String startAssertion(URI origin, String applicationName);
 
   /**
-   * Finishes an assertion.
+   * Finishes an assertion. If it succeeds, the new signature count and the use (time and user
+   * agent) of the passkey are stored.
    *
+   * @param userAgent the user agent of the request, {@code null} if it has none
    * @return the result; an unsuccessful verification may be reported as a result with success=false
    * @throws WebAuthnInvalidRequestException if the assertion JSON cannot be parsed
    * @throws WebAuthnChallengeExpiredException if the challenge is missing or expired
    * @throws WebAuthnVerificationFailedException if the verification of the assertion failed
    */
-  WebAuthnAssertionFinishResult finishAssertion(String publicKeyCredentialJson);
+  WebAuthnAssertionFinishResult finishAssertion(
+      String publicKeyCredentialJson, @Nullable String userAgent);
 
   List<WebAuthnRegisteredCredential> findRegisteredCredentialByUserId(String userId);
 
