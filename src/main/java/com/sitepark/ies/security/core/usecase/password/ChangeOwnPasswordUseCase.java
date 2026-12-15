@@ -119,7 +119,7 @@ public class ChangeOwnPasswordUseCase {
     if (!violations.isEmpty()) {
       return List.copyOf(violations);
     }
-    return this.setPasswordService.setPassword(user.id(), newPassword);
+    return this.setPasswordService.changePassword(user.id(), newPassword);
   }
 
   private boolean matchesCurrentPassword(User user, String currentPassword) {
