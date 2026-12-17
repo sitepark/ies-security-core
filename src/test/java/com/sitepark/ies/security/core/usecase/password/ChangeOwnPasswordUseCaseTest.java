@@ -79,7 +79,7 @@ class ChangeOwnPasswordUseCaseTest {
   @Test
   void testReportsPasswordChange() {
     this.useCase.changeOwnPassword("current", "new");
-    verify(this.changeReporter).report(SecurityChangeType.PASSWORD_CHANGED, "1", null);
+    verify(this.changeReporter).report(SecurityChangeType.PASSWORD_CHANGED, "1", null, null);
   }
 
   @Test

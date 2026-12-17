@@ -6,6 +6,7 @@ import com.sitepark.ies.security.core.domain.value.PasswordRuleViolation;
 import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.port.AuthenticationAttemptLimiter;
 import com.sitepark.ies.security.core.port.UserService;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import com.sitepark.ies.sharedkernel.security.Authentication;
 import com.sitepark.ies.sharedkernel.security.InternalIdentity;
@@ -65,11 +66,20 @@ public class ChangeOwnPasswordUseCase {
   }
 
   /**
+   * As {@link #changeOwnPassword(String, String, EmailMessageThemeIdentifier)}, the e-mail that
+   * tells the user about the change in the default theme of its category.
+   */
+  public ChangeOwnPasswordResult changeOwnPassword(String currentPassword, String newPassword) {
+    return this.changeOwnPassword(currentPassword, newPassword, null);
+  }
+
+  /**
    * Replaces the password of the authenticated user if {@code currentPassword} matches.
    *
    * @throws AccessDeniedException if no user is authenticated or the user has no internal identity
    */
-  public ChangeOwnPasswordResult changeOwnPassword(String currentPassword, String newPassword) {
+  public ChangeOwnPasswordResult changeOwnPassword(
+      String currentPassword, String newPassword, @Nullable EmailMessageThemeIdentifier theme) {
 
     User user = this.authenticatedInternalUser();
 
@@ -89,7 +99,7 @@ public class ChangeOwnPasswordUseCase {
     if (!violations.isEmpty()) {
       return new ChangeOwnPasswordResult.NewPasswordRejected(violations);
     }
-    this.changeReporter.report(SecurityChangeType.PASSWORD_CHANGED, user.id(), null);
+    this.changeReporter.report(SecurityChangeType.PASSWORD_CHANGED, user.id(), null, theme);
     return new ChangeOwnPasswordResult.Changed();
   }
 

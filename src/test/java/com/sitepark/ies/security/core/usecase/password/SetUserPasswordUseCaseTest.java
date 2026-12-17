@@ -12,6 +12,7 @@ import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
 import com.sitepark.ies.security.core.domain.service.SetPasswordService;
 import com.sitepark.ies.security.core.domain.value.PasswordRuleViolation;
 import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -112,7 +113,20 @@ class SetUserPasswordUseCaseTest {
     this.useCase.setUserPassword(
         SetUserPasswordRequest.builder().userId("user123").newPassword("newPass123").build());
 
-    verify(this.changeReporter).report(SecurityChangeType.PASSWORD_CHANGED, "user123", null);
+    verify(this.changeReporter).report(SecurityChangeType.PASSWORD_CHANGED, "user123", null, null);
+  }
+
+  @Test
+  void testPassesThemeToReport() {
+    when(this.accessControl.isSetPasswordAllowed()).thenReturn(true);
+    when(this.setPasswordService.setPassword("user123", "newPass123")).thenReturn(List.of());
+    EmailMessageThemeIdentifier theme = EmailMessageThemeIdentifier.of("notification", "infosite6");
+
+    this.useCase.setUserPassword(
+        SetUserPasswordRequest.builder().userId("user123").newPassword("newPass123").build(),
+        theme);
+
+    verify(this.changeReporter).report(SecurityChangeType.PASSWORD_CHANGED, "user123", null, theme);
   }
 
   @Test

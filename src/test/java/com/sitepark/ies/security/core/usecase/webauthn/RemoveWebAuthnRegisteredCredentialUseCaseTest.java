@@ -66,6 +66,6 @@ class RemoveWebAuthnRegisteredCredentialUseCaseTest {
 
     useCase.removeWebAuthnRegisteredCredential("c1");
 
-    verify(this.changeReporter).report(SecurityChangeType.PASSKEY_REMOVED, "7", "Laptop");
+    verify(this.changeReporter).report(SecurityChangeType.PASSKEY_REMOVED, "7", "Laptop", null);
   }
 }

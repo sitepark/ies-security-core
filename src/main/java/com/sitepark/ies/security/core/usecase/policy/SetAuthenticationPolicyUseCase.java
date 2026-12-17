@@ -7,8 +7,10 @@ import com.sitepark.ies.security.core.domain.value.AuthenticationPolicy;
 import com.sitepark.ies.security.core.domain.value.AuthenticationPolicyLevel;
 import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.port.AuthenticationPolicyRepository;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import jakarta.inject.Inject;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Sets the authentication policy of a user. Setting a new deadline is also the way back for a user
@@ -36,7 +38,16 @@ public class SetAuthenticationPolicyUseCase {
     this.changeReporter = changeReporter;
   }
 
+  /**
+   * As {@link #setAuthenticationPolicy(String, AuthenticationPolicy, EmailMessageThemeIdentifier)},
+   * the e-mail that tells the user about the change in the default theme of its category.
+   */
   public void setAuthenticationPolicy(String userId, AuthenticationPolicy policy) {
+    this.setAuthenticationPolicy(userId, policy, null);
+  }
+
+  public void setAuthenticationPolicy(
+      String userId, AuthenticationPolicy policy, @Nullable EmailMessageThemeIdentifier theme) {
     if (!this.accessControl.isSetAuthenticationPolicyAllowed()) {
       throw new AccessDeniedException(
           "Setting the authentication policy is not allowed for user: " + userId);
@@ -48,6 +59,6 @@ public class SetAuthenticationPolicyUseCase {
     } else {
       this.repository.set(userId, policy);
     }
-    this.changeReporter.report(SecurityChangeType.POLICY_CHANGED, userId, null);
+    this.changeReporter.report(SecurityChangeType.POLICY_CHANGED, userId, null, theme);
   }
 }
