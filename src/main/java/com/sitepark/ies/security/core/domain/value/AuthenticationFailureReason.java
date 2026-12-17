@@ -19,6 +19,8 @@ public enum AuthenticationFailureReason {
   PASSKEY_REJECTED,
   /** The passkey challenge is missing or has expired; the passkey login must start again. */
   PASSKEY_CHALLENGE_EXPIRED,
+  /** The passkey response could not be read, e.g. malformed credential JSON. */
+  PASSKEY_INVALID_REQUEST,
   /** The installation has switched off the factor used for the login. */
   AUTH_FACTOR_NOT_ALLOWED,
   /**

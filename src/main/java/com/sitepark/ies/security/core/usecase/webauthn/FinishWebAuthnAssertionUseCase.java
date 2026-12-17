@@ -1,6 +1,7 @@
 package com.sitepark.ies.security.core.usecase.webauthn;
 
 import com.sitepark.ies.security.core.domain.exception.WebAuthnChallengeExpiredException;
+import com.sitepark.ies.security.core.domain.exception.WebAuthnInvalidRequestException;
 import com.sitepark.ies.security.core.domain.exception.WebAuthnVerificationFailedException;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
 import com.sitepark.ies.security.core.domain.value.AuthFactorType;
@@ -50,6 +51,8 @@ public class FinishWebAuthnAssertionUseCase {
       return AuthenticationResult.failure(AuthenticationFailureReason.PASSKEY_CHALLENGE_EXPIRED);
     } catch (WebAuthnVerificationFailedException e) {
       return AuthenticationResult.failure(AuthenticationFailureReason.PASSKEY_REJECTED);
+    } catch (WebAuthnInvalidRequestException e) {
+      return AuthenticationResult.failure(AuthenticationFailureReason.PASSKEY_INVALID_REQUEST);
     }
 
     Optional<User> userOpt = this.userService.findByUsername(result.username());
