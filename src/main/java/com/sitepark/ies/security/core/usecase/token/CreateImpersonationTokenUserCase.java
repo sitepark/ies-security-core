@@ -9,11 +9,13 @@ import com.sitepark.ies.security.core.domain.value.TokenType;
 import com.sitepark.ies.security.core.port.AccessTokenRepository;
 import com.sitepark.ies.security.core.port.TokenService;
 import com.sitepark.ies.security.core.port.UserService;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import jakarta.inject.Inject;
 import java.time.Clock;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.jspecify.annotations.Nullable;
 
 public class CreateImpersonationTokenUserCase {
 
@@ -47,7 +49,17 @@ public class CreateImpersonationTokenUserCase {
     this.changeReporter = changeReporter;
   }
 
+  /**
+   * As {@link #createImpersonationToken(CreateImpersonationTokenRequest,
+   * EmailMessageThemeIdentifier)}, the e-mail that tells the user about the change in the default
+   * theme of its category.
+   */
   public CreateTokenResult createImpersonationToken(CreateImpersonationTokenRequest request) {
+    return this.createImpersonationToken(request, null);
+  }
+
+  public CreateTokenResult createImpersonationToken(
+      CreateImpersonationTokenRequest request, @Nullable EmailMessageThemeIdentifier theme) {
 
     if (!this.accessControl.isImpersonationTokensManageable()) {
       throw new AccessDeniedException("Not allowed manage impersonation tokens");
@@ -74,7 +86,8 @@ public class CreateImpersonationTokenUserCase {
     }
 
     AccessToken entity = this.repository.create(accessToken, tokenDigest);
-    this.changeReporter.report(SecurityChangeType.TOKEN_CREATED, request.userId(), request.name());
+    this.changeReporter.report(
+        SecurityChangeType.TOKEN_CREATED, request.userId(), request.name(), theme);
 
     return new CreateTokenResult(entity, token);
   }

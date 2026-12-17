@@ -10,6 +10,7 @@ import com.sitepark.ies.security.core.domain.value.SecurityChange;
 import com.sitepark.ies.security.core.domain.value.SecurityChangeActor;
 import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.port.SecurityChangeNotifier;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.Authentication;
 import com.sitepark.ies.sharedkernel.security.Identity;
 import com.sitepark.ies.sharedkernel.security.User;
@@ -94,6 +95,24 @@ class SecurityChangeReporterTest {
                 NOW,
                 SecurityChangeActor.ADMINISTRATOR,
                 null));
+  }
+
+  @Test
+  void testThemeOfTheGuiIsPassedOn() {
+    this.authentication = userAuthentication("7");
+    EmailMessageThemeIdentifier theme = EmailMessageThemeIdentifier.of("notification", "infosite6");
+
+    this.reporter.report(SecurityChangeType.PASSKEY_ADDED, "7", "Laptop", theme);
+
+    verify(this.notifier)
+        .notify(
+            new SecurityChange(
+                SecurityChangeType.PASSKEY_ADDED,
+                "7",
+                NOW,
+                SecurityChangeActor.SELF,
+                "Laptop",
+                theme));
   }
 
   @Test

@@ -60,7 +60,7 @@ class SetAuthenticationPolicyUseCaseTest {
             AuthenticationPolicyLevel.PASSKEY, Instant.parse("2026-12-01T00:00:00Z"));
     this.useCase.setAuthenticationPolicy("7", policy);
     verify(this.repository).set("7", policy);
-    verify(this.changeReporter).report(SecurityChangeType.POLICY_CHANGED, "7", null);
+    verify(this.changeReporter).report(SecurityChangeType.POLICY_CHANGED, "7", null, null);
   }
 
   @Test
@@ -69,6 +69,6 @@ class SetAuthenticationPolicyUseCaseTest {
     when(this.accessControl.isSetAuthenticationPolicyAllowed()).thenReturn(true);
     this.useCase.setAuthenticationPolicy("7", AuthenticationPolicy.NONE);
     verify(this.repository).remove("7");
-    verify(this.changeReporter).report(SecurityChangeType.POLICY_CHANGED, "7", null);
+    verify(this.changeReporter).report(SecurityChangeType.POLICY_CHANGED, "7", null, null);
   }
 }

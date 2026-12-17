@@ -93,6 +93,6 @@ class ConfirmTotpSecretUseCaseTest {
     verify(this.vault).storeSecret(VaultEntryNames.TOTP_SECRET, "new");
     verify(this.vault).deleteSecret(VaultEntryNames.TOTP_SECRET_PENDING);
     verify(this.vault).deleteSecret(VaultEntryNames.EMAIL_CODE_ADDRESS);
-    verify(this.changeReporter).report(SecurityChangeType.TOTP_SET_UP, "7", null);
+    verify(this.changeReporter).report(SecurityChangeType.TOTP_SET_UP, "7", null, null);
   }
 }

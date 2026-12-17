@@ -151,7 +151,7 @@ class ResendAndRemoveEmailCodeUseCaseTest {
     new RemoveEmailCodeUseCase(accessControl, vaultProvider, changeReporter).removeEmailCode("7");
 
     verify(vault).deleteSecret(VaultEntryNames.EMAIL_CODE_ADDRESS);
-    verify(changeReporter).report(SecurityChangeType.EMAIL_CODE_REMOVED, "7", null);
+    verify(changeReporter).report(SecurityChangeType.EMAIL_CODE_REMOVED, "7", null, null);
   }
 
   @Test
@@ -165,6 +165,6 @@ class ResendAndRemoveEmailCodeUseCaseTest {
 
     new RemoveEmailCodeUseCase(accessControl, vaultProvider, changeReporter).removeEmailCode("7");
 
-    verify(changeReporter, never()).report(any(), any(), any());
+    verify(changeReporter, never()).report(any(), any(), any(), any());
   }
 }

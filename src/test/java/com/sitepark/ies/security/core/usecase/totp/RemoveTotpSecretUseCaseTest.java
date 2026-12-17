@@ -57,7 +57,7 @@ class RemoveTotpSecretUseCaseTest {
 
     verify(vault).deleteSecret(VaultEntryNames.TOTP_SECRET);
     verify(vault).deleteSecret(VaultEntryNames.TOTP_SECRET_PENDING);
-    verify(changeReporter).report(SecurityChangeType.TOTP_REMOVED, userId, null);
+    verify(changeReporter).report(SecurityChangeType.TOTP_REMOVED, userId, null, null);
   }
 
   @Test
