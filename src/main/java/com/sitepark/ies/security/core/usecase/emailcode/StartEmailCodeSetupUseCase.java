@@ -34,23 +34,27 @@ public class StartEmailCodeSetupUseCase {
             userService, accessControl, policyService, codeVerificationService, emailCodeSender);
   }
 
-  /** Returns the id of the challenge to confirm; the e-mail uses the theme of the installation. */
-  public String startEmailCodeSetup(String userId) {
+  /**
+   * Returns the challenge to confirm and the address its code goes to; the e-mail uses the theme of
+   * the installation.
+   */
+  public StartEmailCodeSetupResult startEmailCodeSetup(String userId) {
     return this.startEmailCodeSetup(userId, null);
   }
 
   /**
-   * Returns the id of the challenge to confirm.
+   * Returns the challenge to confirm and the address its code goes to.
    *
    * @param theme the theme of the e-mail, {@code null} for the one the installation configures
    */
-  public String startEmailCodeSetup(String userId, @Nullable EmailMessageThemeIdentifier theme) {
+  public StartEmailCodeSetupResult startEmailCodeSetup(
+      String userId, @Nullable EmailMessageThemeIdentifier theme) {
     SetupCodeSender.Setup setup = this.setupCodeSender.setup(userId);
     CodeVerificationChallenge challenge =
         this.codeVerificationService.startChallenge(setup.payload());
     if (challenge.sendCode()) {
       this.setupCodeSender.send(setup, challenge, true, theme);
     }
-    return challenge.challengeId();
+    return new StartEmailCodeSetupResult(challenge.challengeId(), setup.payload().address());
   }
 }

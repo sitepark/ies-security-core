@@ -103,7 +103,10 @@ class StartEmailCodeSetupUseCaseTest {
             0);
     when(this.codeVerificationService.startChallenge(any())).thenReturn(challenge);
 
-    assertEquals("c-1", this.useCase.startEmailCodeSetup("7"), "the challenge id is returned");
+    assertEquals(
+        new StartEmailCodeSetupResult("c-1", "p@example.org"),
+        this.useCase.startEmailCodeSetup("7"),
+        "the challenge id and the address are returned");
     verify(this.sender).send(user, "p@example.org", challenge, null);
   }
 
@@ -126,7 +129,9 @@ class StartEmailCodeSetupUseCaseTest {
     when(this.codeVerificationService.startChallenge(any())).thenReturn(challenge);
 
     assertEquals(
-        "c-1", this.useCase.startEmailCodeSetup("7", THEME), "the challenge id is returned");
+        new StartEmailCodeSetupResult("c-1", "p@example.org"),
+        this.useCase.startEmailCodeSetup("7", THEME),
+        "the challenge id and the address are returned");
     verify(this.sender).send(user, "p@example.org", challenge, THEME);
   }
 
