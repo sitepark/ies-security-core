@@ -85,7 +85,7 @@ class ResendEmailCodeSetupUseCaseTest {
     this.allowed();
     this.outcome(CodeVerificationResend.Outcome.NEW);
     assertEquals(
-        new ResendEmailCodeSetupResult.Sent("c-1"),
+        new ResendEmailCodeSetupResult.Sent("c-1", "p@example.org"),
         this.useCase.resendEmailCodeSetup("7", null),
         "the code of a new challenge is sent");
     verify(this.sender).send(this.user, "p@example.org", CHALLENGE, null);
@@ -96,7 +96,7 @@ class ResendEmailCodeSetupUseCaseTest {
     this.allowed();
     this.outcome(CodeVerificationResend.Outcome.RESEND);
     assertEquals(
-        new ResendEmailCodeSetupResult.Sent("c-1"),
+        new ResendEmailCodeSetupResult.Sent("c-1", "p@example.org"),
         this.useCase.resendEmailCodeSetup("7", null),
         "the code of the running challenge is sent again");
     verify(this.sender).send(this.user, "p@example.org", CHALLENGE, null);
@@ -139,7 +139,7 @@ class ResendEmailCodeSetupUseCaseTest {
     this.allowed();
     this.outcome(CodeVerificationResend.Outcome.TOO_SOON);
     assertEquals(
-        new ResendEmailCodeSetupResult.TooSoon("c-1"),
+        new ResendEmailCodeSetupResult.TooSoon("c-1", "p@example.org"),
         this.useCase.resendEmailCodeSetup("7", null),
         "within the cooldown nothing is sent");
     verify(this.sender, never()).send(any(), any(), any(), any());
