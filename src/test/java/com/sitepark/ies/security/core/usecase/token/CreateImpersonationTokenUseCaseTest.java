@@ -93,6 +93,6 @@ class CreateImpersonationTokenUseCaseTest {
         new CreateImpersonationTokenRequest("123", "Test Token", null));
 
     verify(this.accessTokenRepository).create(any(), any());
-    verify(this.changeReporter).report(SecurityChangeType.TOKEN_CREATED, "123", "Test Token");
+    verify(this.changeReporter).report(SecurityChangeType.TOKEN_CREATED, "123", "Test Token", null);
   }
 }

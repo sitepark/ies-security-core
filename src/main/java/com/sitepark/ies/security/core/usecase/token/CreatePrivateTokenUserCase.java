@@ -8,6 +8,7 @@ import com.sitepark.ies.security.core.domain.value.TokenType;
 import com.sitepark.ies.security.core.port.AccessTokenRepository;
 import com.sitepark.ies.security.core.port.TokenService;
 import com.sitepark.ies.security.core.port.UserService;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import com.sitepark.ies.sharedkernel.security.Authentication;
 import com.sitepark.ies.sharedkernel.security.UserAuthentication;
@@ -16,6 +17,7 @@ import jakarta.inject.Provider;
 import java.time.Clock;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.jspecify.annotations.Nullable;
 
 public class CreatePrivateTokenUserCase {
 
@@ -49,7 +51,16 @@ public class CreatePrivateTokenUserCase {
     this.changeReporter = changeReporter;
   }
 
+  /**
+   * As {@link #createPrivateToken(CreatePrivateTokenRequest, EmailMessageThemeIdentifier)}, the
+   * e-mail that tells the user about the change in the default theme of its category.
+   */
   public CreateTokenResult createPrivateToken(CreatePrivateTokenRequest request) {
+    return this.createPrivateToken(request, null);
+  }
+
+  public CreateTokenResult createPrivateToken(
+      CreatePrivateTokenRequest request, @Nullable EmailMessageThemeIdentifier theme) {
 
     Authentication authentication = this.authenticationProvider.get();
     if (!(authentication instanceof UserAuthentication userAuthentication)) {
@@ -79,7 +90,7 @@ public class CreatePrivateTokenUserCase {
     }
 
     AccessToken entity = this.repository.create(accessToken, tokenDigest);
-    this.changeReporter.report(SecurityChangeType.TOKEN_CREATED, userId, request.name());
+    this.changeReporter.report(SecurityChangeType.TOKEN_CREATED, userId, request.name(), theme);
 
     return new CreateTokenResult(entity, token);
   }
