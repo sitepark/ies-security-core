@@ -6,8 +6,10 @@ import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.Vault;
 import com.sitepark.ies.security.core.port.VaultProvider;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import jakarta.inject.Inject;
+import org.jspecify.annotations.Nullable;
 
 public class RemoveTotpSecretUseCase {
 
@@ -25,7 +27,15 @@ public class RemoveTotpSecretUseCase {
     this.changeReporter = changeReporter;
   }
 
+  /**
+   * As {@link #removeTotpSecret(String, EmailMessageThemeIdentifier)}, the e-mail that tells the
+   * user about the change in the default theme of its category.
+   */
   public void removeTotpSecret(String userId) {
+    this.removeTotpSecret(userId, null);
+  }
+
+  public void removeTotpSecret(String userId, @Nullable EmailMessageThemeIdentifier theme) {
 
     if (!this.accessControl.isGenerateTotpUrlAllowed(userId)) {
       throw new AccessDeniedException("Remove TOTP secret not allowed for user: " + userId);
@@ -38,7 +48,7 @@ public class RemoveTotpSecretUseCase {
 
     // an aborted setup (only a pending secret) never protected the account
     if (active) {
-      this.changeReporter.report(SecurityChangeType.TOTP_REMOVED, userId, null);
+      this.changeReporter.report(SecurityChangeType.TOTP_REMOVED, userId, null, theme);
     }
   }
 }

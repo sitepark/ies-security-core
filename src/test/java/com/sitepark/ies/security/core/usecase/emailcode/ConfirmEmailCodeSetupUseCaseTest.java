@@ -107,7 +107,7 @@ class ConfirmEmailCodeSetupUseCaseTest {
         "a valid code confirms");
     verify(this.vault).storeSecret(VaultEntryNames.EMAIL_CODE_ADDRESS, "p@example.org");
     verify(this.vault).deleteSecret(VaultEntryNames.TOTP_SECRET);
-    verify(this.changeReporter).report(SecurityChangeType.EMAIL_CODE_SET_UP, "7", null);
+    verify(this.changeReporter).report(SecurityChangeType.EMAIL_CODE_SET_UP, "7", null, null);
   }
 
   @Test

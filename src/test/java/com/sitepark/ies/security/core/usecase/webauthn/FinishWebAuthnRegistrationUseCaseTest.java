@@ -10,6 +10,7 @@ import com.sitepark.ies.security.core.domain.service.SecurityChangeReporter;
 import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.domain.value.WebAuthnRegistrationFinishResult;
 import com.sitepark.ies.security.core.port.WebAuthnProvider;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,6 +53,17 @@ class FinishWebAuthnRegistrationUseCaseTest {
 
     this.useCase.finishWebAuthnRegistration("key");
 
-    verify(this.changeReporter).report(SecurityChangeType.PASSKEY_ADDED, "5", "Laptop");
+    verify(this.changeReporter).report(SecurityChangeType.PASSKEY_ADDED, "5", "Laptop", null);
+  }
+
+  @Test
+  void testPassesThemeToReport() {
+    when(this.webAuthnProvider.finishRegistration("key"))
+        .thenReturn(new WebAuthnRegistrationFinishResult("5", credential()));
+    EmailMessageThemeIdentifier theme = EmailMessageThemeIdentifier.of("notification", "infosite6");
+
+    this.useCase.finishWebAuthnRegistration("key", theme);
+
+    verify(this.changeReporter).report(SecurityChangeType.PASSKEY_ADDED, "5", "Laptop", theme);
   }
 }

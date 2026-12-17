@@ -4,6 +4,7 @@ import com.sitepark.ies.security.core.domain.value.SecurityChange;
 import com.sitepark.ies.security.core.domain.value.SecurityChangeActor;
 import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.port.SecurityChangeNotifier;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.Authentication;
 import com.sitepark.ies.sharedkernel.security.UserAuthentication;
 import jakarta.inject.Inject;
@@ -44,12 +45,26 @@ public class SecurityChangeReporter {
 
   /** Reports a change made by the authenticated caller: the user themselves or an administrator. */
   public void report(SecurityChangeType type, String userId, @Nullable String detail) {
-    this.notify(type, userId, this.actorOf(userId), detail);
+    this.report(type, userId, detail, null);
+  }
+
+  /**
+   * Reports a change made by the authenticated caller: the user themselves or an administrator.
+   *
+   * @param theme theme of the e-mail that tells the user, as the GUI asks for; {@code null}: the
+   *     default theme of the category
+   */
+  public void report(
+      SecurityChangeType type,
+      String userId,
+      @Nullable String detail,
+      @Nullable EmailMessageThemeIdentifier theme) {
+    this.notify(type, userId, this.actorOf(userId), detail, theme);
   }
 
   /** Reports a change made by a password recovery. */
   public void reportRecovery(SecurityChangeType type, String userId) {
-    this.notify(type, userId, SecurityChangeActor.RECOVERY, null);
+    this.notify(type, userId, SecurityChangeActor.RECOVERY, null, null);
   }
 
   private SecurityChangeActor actorOf(String userId) {
@@ -64,10 +79,14 @@ public class SecurityChangeReporter {
   // a failing notification must never fail the change that is already made
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   private void notify(
-      SecurityChangeType type, String userId, SecurityChangeActor actor, @Nullable String detail) {
+      SecurityChangeType type,
+      String userId,
+      SecurityChangeActor actor,
+      @Nullable String detail,
+      @Nullable EmailMessageThemeIdentifier theme) {
     try {
       this.notifier.notify(
-          new SecurityChange(type, userId, Instant.now(this.clock), actor, detail));
+          new SecurityChange(type, userId, Instant.now(this.clock), actor, detail, theme));
     } catch (RuntimeException e) {
       LOGGER.warn("Notifying user {} about {} failed", userId, type, e);
     }

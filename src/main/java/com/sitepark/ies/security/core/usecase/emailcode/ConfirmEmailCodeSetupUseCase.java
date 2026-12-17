@@ -9,11 +9,13 @@ import com.sitepark.ies.security.core.domain.value.SecurityChangeType;
 import com.sitepark.ies.security.core.domain.value.VaultEntryNames;
 import com.sitepark.ies.security.core.port.Vault;
 import com.sitepark.ies.security.core.port.VaultProvider;
+import com.sitepark.ies.sharedkernel.email.EmailMessageThemeIdentifier;
 import com.sitepark.ies.sharedkernel.security.AccessDeniedException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationChallenge;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationFailedException;
 import com.sitepark.ies.sharedkernel.security.CodeVerificationService;
 import jakarta.inject.Inject;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Activates the e-mail code as second factor of a user once the code of {@link
@@ -42,6 +44,15 @@ public class ConfirmEmailCodeSetupUseCase {
   }
 
   /**
+   * As {@link #confirmEmailCodeSetup(String, String, int, EmailMessageThemeIdentifier)}, the e-mail
+   * that tells the user about the change in the default theme of its category.
+   */
+  public ConfirmEmailCodeSetupResult confirmEmailCodeSetup(
+      String userId, String challengeId, int code) {
+    return this.confirmEmailCodeSetup(userId, challengeId, code, null);
+  }
+
+  /**
    * Activates the e-mail code if the code is valid.
    *
    * @throws com.sitepark.ies.security.core.domain.exception.AuthFactorNotAllowedException if the
@@ -49,7 +60,7 @@ public class ConfirmEmailCodeSetupUseCase {
    * @throws AccessDeniedException if the caller may not manage the e-mail code of the user
    */
   public ConfirmEmailCodeSetupResult confirmEmailCodeSetup(
-      String userId, String challengeId, int code) {
+      String userId, String challengeId, int code, @Nullable EmailMessageThemeIdentifier theme) {
     this.policyService.requireFactorAllowed(AuthFactorType.EMAIL_CODE);
     if (!this.accessControl.isEmailCodeManageable(userId)) {
       throw new AccessDeniedException(
@@ -71,7 +82,7 @@ public class ConfirmEmailCodeSetupUseCase {
     vault.storeSecret(VaultEntryNames.EMAIL_CODE_ADDRESS, address);
     vault.deleteSecret(VaultEntryNames.TOTP_SECRET);
     vault.deleteSecret(VaultEntryNames.TOTP_SECRET_PENDING);
-    this.changeReporter.report(SecurityChangeType.EMAIL_CODE_SET_UP, userId, null);
+    this.changeReporter.report(SecurityChangeType.EMAIL_CODE_SET_UP, userId, null, theme);
     return new ConfirmEmailCodeSetupResult.Confirmed();
   }
 }

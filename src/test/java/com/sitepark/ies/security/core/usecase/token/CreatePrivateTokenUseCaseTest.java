@@ -371,6 +371,6 @@ class CreatePrivateTokenUseCaseTest {
 
     useCase.createPrivateToken(new CreatePrivateTokenRequest("Test Token", null));
 
-    verify(this.changeReporter).report(SecurityChangeType.TOKEN_CREATED, "123", "Test Token");
+    verify(this.changeReporter).report(SecurityChangeType.TOKEN_CREATED, "123", "Test Token", null);
   }
 }
