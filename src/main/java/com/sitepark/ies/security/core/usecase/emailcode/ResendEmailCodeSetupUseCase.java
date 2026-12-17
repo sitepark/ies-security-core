@@ -61,11 +61,12 @@ public class ResendEmailCodeSetupUseCase {
       throw e;
     }
     String challengeId = resend.challenge().challengeId();
+    String address = setup.payload().address();
     if (!resend.sendCode()) {
-      return new ResendEmailCodeSetupResult.TooSoon(challengeId);
+      return new ResendEmailCodeSetupResult.TooSoon(challengeId, address);
     }
     this.setupCodeSender.send(
         setup, resend.challenge(), resend.outcome() == CodeVerificationResend.Outcome.NEW, theme);
-    return new ResendEmailCodeSetupResult.Sent(challengeId);
+    return new ResendEmailCodeSetupResult.Sent(challengeId, address);
   }
 }
