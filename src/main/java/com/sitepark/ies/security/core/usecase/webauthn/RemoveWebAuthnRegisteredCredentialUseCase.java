@@ -53,8 +53,8 @@ public class RemoveWebAuthnRegisteredCredentialUseCase {
   private @Nullable String passkeyName(String userId, String id) {
     return this.webAuthnProvider.findRegisteredCredentialByUserId(userId).stream()
         .filter(credential -> credential.id().equals(id))
-        .map(WebAuthnRegisteredCredential::name)
         .findFirst()
+        .map(WebAuthnRegisteredCredential::name)
         .orElse(null);
   }
 }

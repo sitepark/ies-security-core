@@ -68,4 +68,19 @@ class RemoveWebAuthnRegisteredCredentialUseCaseTest {
 
     verify(this.changeReporter).report(SecurityChangeType.PASSKEY_REMOVED, "7", "Laptop", null);
   }
+
+  @Test
+  void testReportsRemovedPasskeyWithoutName() {
+    when(this.accessControl.isWebAuthnRemoveRegisteredCredentialsAllowed(any())).thenReturn(true);
+    when(this.webAuthnProvider.getUserIdById("c1")).thenReturn("7");
+    when(this.webAuthnProvider.findRegisteredCredentialByUserId("7"))
+        .thenReturn(
+            List.of(
+                new WebAuthnRegisteredCredential(
+                    "c1", null, Instant.EPOCH, null, null, null, null)));
+
+    useCase.removeWebAuthnRegisteredCredential("c1");
+
+    verify(this.changeReporter).report(SecurityChangeType.PASSKEY_REMOVED, "7", null, null);
+  }
 }
