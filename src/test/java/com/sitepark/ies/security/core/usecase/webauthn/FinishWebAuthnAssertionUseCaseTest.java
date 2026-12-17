@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sitepark.ies.security.core.domain.exception.WebAuthnChallengeExpiredException;
+import com.sitepark.ies.security.core.domain.exception.WebAuthnInvalidRequestException;
 import com.sitepark.ies.security.core.domain.exception.WebAuthnVerificationFailedException;
 import com.sitepark.ies.security.core.domain.service.AuthenticationPolicyService;
 import com.sitepark.ies.security.core.domain.value.AuthFactorType;
@@ -132,5 +133,16 @@ class FinishWebAuthnAssertionUseCaseTest {
         AuthenticationResult.failure(AuthenticationFailureReason.PASSKEY_REJECTED),
         this.useCase.finishWebAuthnAssertion("json", "Mozilla/5.0"),
         "a rejected assertion must be reported as data");
+  }
+
+  @Test
+  void testInvalidRequest() {
+    when(this.webAuthnProvider.finishAssertion(any(), any()))
+        .thenThrow(new WebAuthnInvalidRequestException("unreadable"));
+
+    assertEquals(
+        AuthenticationResult.failure(AuthenticationFailureReason.PASSKEY_INVALID_REQUEST),
+        this.useCase.finishWebAuthnAssertion("json", "Mozilla/5.0"),
+        "an unreadable passkey response must be reported as data");
   }
 }
