@@ -2,7 +2,10 @@ package com.sitepark.ies.security.core.domain.value;
 
 /** What changed in the login credentials or security settings of a user. */
 public enum SecurityChangeType {
-  /** The password was replaced, by the user or an administrator, or reset by a recovery. */
+  /**
+   * The password was replaced by the user or an administrator. A recovery is not reported: it sends
+   * its own confirmation e-mail.
+   */
   PASSWORD_CHANGED,
   /** A passkey was added. */
   PASSKEY_ADDED,
